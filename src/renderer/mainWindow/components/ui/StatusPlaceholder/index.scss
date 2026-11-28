@@ -4,15 +4,15 @@
 //
 // 根据 RequestStatus 驱动的全区域占位组件。
 //
-// 设计稿还原（像素级）：
+// 设计稿还原（像素级，「文字色」为 --color-text-primary，按比例混合透明）：
 //   容器: flex-col, items-center, justify-center, py-80, min-h-240
-//   图标: 48×48, strokeWidth 1.5, color white/15, mb-20
-//   标题: 15px, color white/50, font-weight medium
-//   描述: 13px, color white/25, mt-6, max-w-300, text-center, leading-relaxed
+//   图标: 48×48, strokeWidth 1.5, color 文字色/15, mb-20
+//   标题: 15px, color 文字色/50, font-weight medium
+//   描述: 13px, color 文字色/25, mt-6, max-w-300, text-center, leading-relaxed
 //   按钮: mt-20, px-16 py-6, rounded-lg(8px), 13px,
-//          text white/60 hover white, bg white/5 hover white/10,
-//          border white/6 hover white/10
-//   Pending: Loader2 36×36 旋转, mb-16, "加载中…" 13px white/25
+//          text 文字色/60 hover 文字色, bg 文字色/5 hover 文字色/10,
+//          border 文字色/6 hover 文字色/10
+//   Pending: Loader2 36×36 旋转, mb-16, "加载中…" 13px 文字色/25
 //
 
 .status-placeholder {
@@ -27,7 +27,7 @@
     &__spinner {
         width: 36px;
         height: 36px;
-        color: rgba(255, 255, 255, 0.15);
+        color: color-mix(in srgb, var(--color-text-primary) 15%, transparent);
         margin-bottom: 16px;
         animation: status-placeholder-spin 1s linear infinite;
     }
@@ -36,7 +36,7 @@
     &__icon {
         width: 48px;
         height: 48px;
-        color: rgba(255, 255, 255, 0.15);
+        color: color-mix(in srgb, var(--color-text-primary) 15%, transparent);
         margin-bottom: 20px;
         flex-shrink: 0;
     }
@@ -44,21 +44,21 @@
     // ── 标题 ──
     &__title {
         font-size: 15px;
-        color: rgba(255, 255, 255, 0.5);
+        color: color-mix(in srgb, var(--color-text-primary) 50%, transparent);
         font-weight: var(--font-weight-medium);
     }
 
     // Pending 态标题 — 更浅色
     &--pending &__title {
         font-size: var(--text-label-size);
-        color: rgba(255, 255, 255, 0.25);
+        color: color-mix(in srgb, var(--color-text-primary) 25%, transparent);
         font-weight: normal;
     }
 
     // ── 描述 ──
     &__desc {
         font-size: var(--text-label-size);
-        color: rgba(255, 255, 255, 0.25);
+        color: color-mix(in srgb, var(--color-text-primary) 25%, transparent);
         margin-top: 6px;
         max-width: 300px;
         text-align: center;
@@ -76,9 +76,9 @@
         padding: 6px 16px;
         border-radius: var(--radius-control);
         font-size: var(--text-label-size);
-        color: rgba(255, 255, 255, 0.6);
-        background-color: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        color: color-mix(in srgb, var(--color-text-primary) 60%, transparent);
+        background-color: color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+        border: 1px solid color-mix(in srgb, var(--color-text-primary) 6%, transparent);
         cursor: pointer;
         white-space: nowrap;
 
@@ -90,8 +90,8 @@
 
         &:hover {
             color: var(--color-text-primary);
-            background-color: rgba(255, 255, 255, 0.1);
-            border-color: rgba(255, 255, 255, 0.1);
+            background-color: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+            border-color: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
         }
 
         &:active {

@@ -4,10 +4,10 @@
 //
 // 列表底部指示器，消费 RequestStatus 枚举。
 //
-// 设计稿还原（像素级）：
-//   loading: Loader2 16×16 旋转 + "加载中…" 13px, color white/25, gap-10, py-32
-//   error:   "加载失败" 13px white/30 + "·" white/10 + "点击重试" 13px primary, py-24
-//   done:    线 h-1px bg white/4 + "没有更多了" 12px white/15 + 线, gap-16, py-32
+// 设计稿还原（像素级，「文字色」为 --color-text-primary，按比例混合透明）：
+//   loading: Loader2 16×16 旋转 + "加载中…" 13px, color 文字色/25, gap-10, py-32
+//   error:   "加载失败" 13px 文字色/30 + "·" 文字色/10 + "点击重试" 13px primary, py-24
+//   done:    线 h-1px bg 文字色/4 + "没有更多了" 12px 文字色/15 + 线, gap-16, py-32
 //
 
 .list-footer {
@@ -20,7 +20,7 @@
     &--loading {
         gap: 10px;
         padding: 32px 0;
-        color: rgba(255, 255, 255, 0.25);
+        color: color-mix(in srgb, var(--color-text-primary) 25%, transparent);
     }
 
     // ── error ──
@@ -49,24 +49,24 @@
 
     // loading 态文字颜色继承父级
     &--loading &__text {
-        color: rgba(255, 255, 255, 0.25);
+        color: color-mix(in srgb, var(--color-text-primary) 25%, transparent);
     }
 
     // error 态文字
     &--error &__text {
-        color: rgba(255, 255, 255, 0.3);
+        color: color-mix(in srgb, var(--color-text-primary) 30%, transparent);
     }
 
     // done 态文字
     &--done &__text {
         font-size: var(--text-caption-size);
-        color: rgba(255, 255, 255, 0.15);
+        color: color-mix(in srgb, var(--color-text-primary) 15%, transparent);
         flex-shrink: 0;
     }
 
     // ── 分隔点 ──
     &__dot {
-        color: rgba(255, 255, 255, 0.1);
+        color: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
     }
 
     // ── 重试按钮 ──
@@ -98,7 +98,7 @@
     &__line {
         flex: 1;
         height: 1px;
-        background-color: rgba(255, 255, 255, 0.04);
+        background-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
     }
 }
 
