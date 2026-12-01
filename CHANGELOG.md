@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ---
 
-## Unreleased
+## 1.0.0 - 2026-12-02
 
 ### 新增
 
@@ -104,6 +104,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 修复继续下载时，部分服务器的回复不带本次长度，进度一直显示 100% 的问题。
 - 修复继续下载时服务器只返回部分内容或从错误位置返回，文件不完整却被当作下载完成的问题；现在会显示下载失败，重试会从头下载。
 - 修复下载队列的「大小」列在首次下载时一直显示「-」、从头重新下载时显示上一次大小的问题。
+- 修复退出应用时窗口可能短暂闪烁白屏的问题。
 
 ### Added
 
@@ -197,6 +198,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Fix resumed downloads showing 100% the whole time when the server's reply omits the length of the remaining part.
 - Fix a resumed download being treated as complete when the server returned only part of the file or resumed from the wrong position; it now shows as failed, and retrying downloads it from the beginning.
 - Fix the download queue's size column showing "-" throughout a first download, or the previous size when a download restarts from the beginning.
+- Fix windows briefly flashing white when quitting the app.
 
 ---
 

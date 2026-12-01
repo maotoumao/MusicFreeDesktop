@@ -77,7 +77,7 @@ jobs:
                   TAG="${{ steps.meta.outputs.tag }}"
                   COMMIT="${{ steps.meta.outputs.commit }}"
                   # Check if tag already exists
-                  if gh api "repos/${{ github.repository }}/git/refs/tags/${TAG}" &>/dev/null; then
+                  if gh api "repos/${{ github.repository }}/git/ref/tags/${TAG}" &>/dev/null; then
                     echo "::error::Tag ${TAG} already exists. Aborting."
                     exit 1
                   fi
