@@ -1,19 +1,53 @@
 name: Build
 
+# 构建全部平台安装包并上传为 Artifact（保留 30 天），不直接对外发版。
+#   - 手动触发：冒烟测试通过后手动运行 "Release" 并填 run_id。
+#   - 推 tag v*：tag 须等于 v + package.json 版本；成功后 "Release" 自动排队等审批。
+# 仅仓库拥有者可执行（actor 与 triggering_actor 都须是仓库拥有者），不设审批；审批门在 "Release" 的 github-release 环境上。
+# 分发流程与契约见 scripts/release/DISTRIBUTION.md。
 on:
+    push:
+        tags: ['v*']
     workflow_dispatch:
+
+permissions:
+    contents: read
 
 jobs:
     build-meta:
+        # 其余构建任务都依赖本任务，非拥有者触发时整次构建跳过
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 22
+            - name: Verify tag matches package.json version
+              if: github.event_name == 'push'
+              env:
+                  TAG: ${{ github.ref_name }}
+                  TAG_PATTERN: '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$'
+              run: |
+                  set -euo pipefail
+                  # 与 Release / Sync R2 / build-latest-manifest.mjs 同一口径：严格 semver，不收构建元数据（+）
+                  if [[ ! "$TAG" =~ $TAG_PATTERN ]]; then
+                    echo "::error::Tag must look like v1.2.3 or v1.2.3-beta.1, got: ${TAG}"
+                    exit 1
+                  fi
+                  pkg_version=$(node -p "require('./package.json').version")
+                  if [ "${TAG}" != "v${pkg_version}" ]; then
+                    echo "::error::Tag '${TAG}' must be 'v' + package.json version ('v${pkg_version}')."
+                    exit 1
+                  fi
+            - name: Release script tests
+              run: node --test 'scripts/release/test/*.test.mjs'
             - name: Generate build metadata
               run: |
-                  VERSION=$(node -p "require('./package.json').version")
-                  BRANCH=${GITHUB_REF_NAME}
-                  COMMIT=${GITHUB_SHA}
-                  echo "{\"branch\":\"${BRANCH}\",\"version\":\"${VERSION}\",\"commit\":\"${COMMIT}\"}" > build-meta.json
+                  set -euo pipefail
+                  # 用 jq 生成，分支名里的引号等字符不会把 JSON 写坏
+                  jq -n --arg branch "$GITHUB_REF_NAME" --arg version "$(node -p "require('./package.json').version")" \
+                    --arg commit "$GITHUB_SHA" '{branch: $branch, version: $version, commit: $commit}' > build-meta.json
                   cat build-meta.json
             - uses: actions/upload-artifact@v6
               with:
@@ -22,6 +56,9 @@ jobs:
                   retention-days: 30
 
     build-windows:
+        needs: build-meta
+        # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: windows-latest
         steps:
             - uses: actions/checkout@v5
@@ -57,13 +94,18 @@ jobs:
                   name: MusicFree-${{ env.VERSION }}-win32-x64-setup
                   path: ./out/MusicFree-${{ env.VERSION }}-win32-x64-setup.exe
                   retention-days: 30
+                  if-no-files-found: error
             - uses: actions/upload-artifact@v6
               with:
                   name: MusicFree-${{ env.VERSION }}-win32-x64-portable
                   path: ./out/MusicFree-${{ env.VERSION }}-win32-x64-portable.zip
                   retention-days: 30
+                  if-no-files-found: error
 
     build-windows-legacy:
+        needs: build-meta
+        # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: windows-latest
         steps:
             - uses: actions/checkout@v5
@@ -111,13 +153,18 @@ jobs:
                   name: MusicFree-${{ env.VERSION }}-win32-x64-legacy-setup
                   path: ./out/MusicFree-${{ env.VERSION }}-win32-x64-legacy-setup.exe
                   retention-days: 30
+                  if-no-files-found: error
             - uses: actions/upload-artifact@v6
               with:
                   name: MusicFree-${{ env.VERSION }}-win32-x64-legacy-portable
                   path: ./out/MusicFree-${{ env.VERSION }}-win32-x64-legacy-portable.zip
                   retention-days: 30
+                  if-no-files-found: error
 
     build-macos-x64:
+        needs: build-meta
+        # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: macos-15-intel
         steps:
             - uses: actions/checkout@v5
@@ -143,8 +190,12 @@ jobs:
                   name: MusicFree-${{ env.VERSION }}-darwin-x64
                   path: ./out/make/MusicFree-${{ env.VERSION }}-darwin-x64.dmg
                   retention-days: 30
+                  if-no-files-found: error
 
     build-macos-arm64:
+        needs: build-meta
+        # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: macos-latest
         steps:
             - uses: actions/checkout@v5
@@ -170,8 +221,12 @@ jobs:
                   name: MusicFree-${{ env.VERSION }}-darwin-arm64
                   path: ./out/make/MusicFree-${{ env.VERSION }}-darwin-arm64.dmg
                   retention-days: 30
+                  if-no-files-found: error
 
     build-linux:
+        needs: build-meta
+        # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         # ubuntu-latest 已是 26.04，自带 rpm 6；electron-installer-redhat 生成的 spec 在 rpm 4.20+ 上找不到待打包文件
         # （electron-userland/electron-installer-redhat#343），固定 24.04 与 arm64 任务一致
         runs-on: ubuntu-24.04
@@ -209,13 +264,18 @@ jobs:
                   name: MusicFree-${{ env.VERSION }}-linux-amd64-deb
                   path: ./out/make/deb/x64/MusicFree-${{ env.VERSION }}-linux-amd64.deb
                   retention-days: 30
+                  if-no-files-found: error
             - uses: actions/upload-artifact@v6
               with:
                   name: MusicFree-${{ env.VERSION }}-linux-amd64-rpm
                   path: ./out/make/rpm/x64/MusicFree-${{ env.VERSION }}-linux-amd64.rpm
                   retention-days: 30
+                  if-no-files-found: error
 
     build-linux-arm64:
+        needs: build-meta
+        # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: ubuntu-24.04-arm
         steps:
             - uses: actions/checkout@v5
@@ -251,8 +311,10 @@ jobs:
                   name: MusicFree-${{ env.VERSION }}-linux-arm64-deb
                   path: ./out/make/deb/arm64/MusicFree-${{ env.VERSION }}-linux-arm64.deb
                   retention-days: 30
+                  if-no-files-found: error
             - uses: actions/upload-artifact@v6
               with:
                   name: MusicFree-${{ env.VERSION }}-linux-arm64-rpm
                   path: ./out/make/rpm/arm64/MusicFree-${{ env.VERSION }}-linux-arm64.rpm
                   retention-days: 30
+                  if-no-files-found: error
