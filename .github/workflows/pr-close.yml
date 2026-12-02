@@ -19,6 +19,12 @@ jobs:
                       const { owner, repo } = context.repo;
                       const number = pr.number;
 
+                      // 发版 bot（Sync R2 开的更新清单 PR）豁免 | The release bot's manifest PRs are exempt
+                      if (pr.user.login === 'maotoumao[bot]') {
+                          core.info('Release bot PR; exempt.');
+                          return;
+                      }
+
                       // 维护者本人的 PR 豁免（例如发布时合并到 master）| The maintainer's own PRs are exempt (e.g. release merges into master)
                       const allowed = ['OWNER', 'MEMBER', 'COLLABORATOR'];
                       if (allowed.includes(pr.author_association)) {
