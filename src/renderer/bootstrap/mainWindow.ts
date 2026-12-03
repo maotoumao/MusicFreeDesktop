@@ -25,6 +25,7 @@ import trackPlayer from '@renderer/mainWindow/core/trackPlayer';
 import { runPostBootstrapTasks } from './postBootstrap';
 import { setupCommandHandlers } from '@renderer/mainWindow/core/commandHandlers';
 import { syncKV } from '@renderer/common/kvStore';
+import { setupReduceEffects } from './reduceEffects';
 
 // TODO(v1.1.0): Remove this function and its call in bootstrapMainWindow
 function migrateLegacyKVKeys(): void {
@@ -45,6 +46,7 @@ function migrateLegacyKVKeys(): void {
 export default async function bootstrapMainWindow(): Promise<void> {
     // Phase 1: appConfig 必须最先初始化
     await appConfig.setup();
+    setupReduceEffects(document.documentElement, appConfig);
 
     // Phase 1.5: 旧版 localStorage key 迁移（同步，须在 trackPlayer.setup 之前）
     // TODO(v1.1.0): Remove this call

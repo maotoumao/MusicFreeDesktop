@@ -49,6 +49,7 @@ const defaultAppConfig: IAppConfig = {
     'backup.resumeBehavior': 'append',
     'normal.language': 'zh-CN',
     'normal.launchAtLogin': false,
+    'normal.reduceEffects': false,
     'normal.useCustomTrayMenu': true,
 };
 
