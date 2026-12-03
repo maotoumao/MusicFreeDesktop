@@ -31,10 +31,16 @@ export interface ISyncKVSchema {
     'search.history': string[];
     /** 本地音乐列表的排序状态 */
     'localMusic.sort': ISongTableSort;
+    /** 下载列表（已完成）的排序状态 */
+    'downloads.sort': ISongTableSort;
+    /** 各歌单的排序状态，key 后缀为歌单 id */
+    [key: `playlist.sort.${string}`]: ISongTableSort;
     /** 用户选择跳过的软件更新版本号 */
     'update.skipVersion': string;
     /** 旧版数据迁移是否已完成（无论用户选择迁移或跳过，均标记为 true） */
     'migration.v1Completed': boolean;
+    /** 1.0.0 迁移的歌单顺序（旧版追加为旧 → 新）是否已修正；新迁移的歌单已直接按新 → 旧导入 */
+    'migration.v1OrderFixed': boolean;
 }
 
 /** 异步 KV Schema（IndexedDB） */

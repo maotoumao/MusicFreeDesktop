@@ -36,7 +36,7 @@ import { isSameMedia } from '@common/mediaKey';
 import formatDuration from '@common/formatDuration';
 import appConfig from '@infra/appConfig/renderer';
 import trackPlayer from '../../../core/trackPlayer';
-import { syncKV } from '@renderer/common/kvStore';
+import { useSongTableSort, type SongTableSortStorageKey } from './useSongTableSort';
 
 // ────────────────────────────────────────────────────────────────────────────
 // Types
@@ -45,23 +45,7 @@ import { syncKV } from '@renderer/common/kvStore';
 /** 可通过 hideColumns 隐藏的列 key */
 export type HideableColumn = 'index' | 'artist' | 'album' | 'platform' | 'duration' | 'quality';
 
-/** 可排序的列 key */
-export type SortableColumn = 'title' | 'artist' | 'album' | 'duration';
-
-/** 排序方向 */
-export type SortDirection = 'asc' | 'desc';
-
-const SORTABLE_COLUMNS: readonly SortableColumn[] = ['title', 'artist', 'album', 'duration'];
-
-/** 读取持久化的排序状态，列名不合法时视为未排序 */
-function readSortState(key?: 'localMusic.sort'): {
-    column: SortableColumn | null;
-    direction: SortDirection;
-} {
-    const saved = key ? syncKV.get(key) : null;
-    const column = SORTABLE_COLUMNS.find((c) => c === saved?.column) ?? null;
-    return { column, direction: saved?.direction === 'desc' ? 'desc' : 'asc' };
-}
+export type { SortableColumn, SortDirection } from './useSongTableSort';
 
 /** 行交互事件的上下文信息 */
 export interface RowInteractionDetail {
@@ -156,8 +140,8 @@ export interface SongTableProps {
     // ── 列排序 ──
     /** 是否启用点击列标题排序 @default false */
     enableSort?: boolean;
-    /** 传入时持久化排序状态，重新进入页面后保持 */
-    sortStorageKey?: 'localMusic.sort';
+    /** 传入时持久化排序状态，重新进入页面后保持；key 变化（如切换歌单）时读取对应的状态 */
+    sortStorageKey?: SongTableSortStorageKey;
 
     /** 外部滚动容器元素（不传则自动查找 .l-app-shell__content 或回退到 window） */
     scrollParent?: HTMLElement;
@@ -373,11 +357,12 @@ export function SongTable({
         [onSelectionChange],
     );
 
-    // ── Shift 多选锚点 ──
-    const lastClickIndexRef = useRef<number>(-1);
+    // ── Shift 多选锚点（记歌曲而不是行号，排序变化后仍指向同一首） ──
+    const anchorRef = useRef<IMedia.IMediaBase | null>(null);
 
     // ── 频繁变化值存入 ref，避免 virtuosoComponents 依赖频繁重建 ──
     const dataRef = useRef(data);
+    const indexLabelRef = useRef((index: number) => index + 1); // # 列序号，随排序变化
     // dataRef.current 在 sortedData 计算后更新为排序结果
 
     const selectedIdsRef = useRef(selectedIds);
@@ -419,7 +404,8 @@ export function SongTable({
                 width: 56,
                 align: 'center',
                 cellClassName: 'song-table__cell--index',
-                render: (_item, index) => index + 1,
+                sortable: enableSort,
+                render: (_item, index) => indexLabelRef.current(index),
             });
         }
 
@@ -494,32 +480,14 @@ export function SongTable({
         return cols;
     }, [hideSet, t, enableSort, showQuality]);
 
-    // ── 列排序状态 ──
-    const [sortState, setSortState] = useState<{
-        column: SortableColumn | null;
-        direction: SortDirection;
-    }>(() => readSortState(sortStorageKey));
-    useEffect(() => {
-        if (sortStorageKey) syncKV.set(sortStorageKey, sortState);
-    }, [sortStorageKey, sortState]);
-    const sortColumn = sortState.column;
-    const sortDirection = sortState.direction;
+    // ── 列排序状态（切换、持久化见 useSongTableSort） ──
+    const { sortColumn, sortDirection, handleHeaderClick, indexLabel } = useSongTableSort(
+        sortStorageKey,
+        enableSort,
+        data.length,
+    );
     const sortColumnRef = useRef(sortColumn);
     sortColumnRef.current = sortColumn;
-
-    const handleHeaderClick = useCallback((colId: string) => {
-        const col = colId as SortableColumn;
-        setSortState((prev) => {
-            if (prev.column !== col) {
-                return { column: col, direction: 'asc' };
-            }
-            if (prev.direction === 'asc') {
-                return { column: col, direction: 'desc' };
-            }
-            // desc → 无排序
-            return { column: null, direction: 'asc' };
-        });
-    }, []);
 
     // ── 排序比较器（缓存 Intl.Collator） ──
     const collator = useMemo(
@@ -530,6 +498,10 @@ export function SongTable({
     // ── 排序后数据 ──
     const sortedData = useMemo(() => {
         if (!enableSort || !sortColumn) return data;
+        // # 列：升序即歌单原有顺序，降序整体倒过来
+        if (sortColumn === 'index') {
+            return sortDirection === 'asc' ? data : [...data].reverse();
+        }
 
         const dir = sortDirection === 'asc' ? 1 : -1;
 
@@ -573,6 +545,7 @@ export function SongTable({
     }, [data, enableSort, sortColumn, sortDirection, collator]);
 
     dataRef.current = sortedData;
+    indexLabelRef.current = indexLabel;
 
     // ── colgroup（控制列宽） ──
     const colGroup = useMemo(
@@ -627,6 +600,9 @@ export function SongTable({
             let nextIds: Set<string>;
             if (enableSelection) {
                 const id = item.id;
+                const anchor = e.shiftKey
+                    ? dataRef.current.findIndex((m) => isSameMedia(m, anchorRef.current))
+                    : -1;
                 if (e.ctrlKey || e.metaKey) {
                     // Ctrl+Click: toggle 单个
                     nextIds = new Set(selectedIdsRef.current);
@@ -635,11 +611,11 @@ export function SongTable({
                     } else {
                         nextIds.add(id);
                     }
-                    lastClickIndexRef.current = index;
-                } else if (e.shiftKey && lastClickIndexRef.current >= 0) {
-                    // Shift+Click: 范围选中
-                    const start = Math.min(lastClickIndexRef.current, index);
-                    const end = Math.max(lastClickIndexRef.current, index);
+                    anchorRef.current = item;
+                } else if (e.shiftKey && anchor >= 0) {
+                    // Shift+Click: 范围选中（锚点按当前显示顺序重新定位）
+                    const start = Math.min(anchor, index);
+                    const end = Math.max(anchor, index);
                     // Ctrl+Shift: 追加到现有选区；Shift 单独: 替换
                     nextIds =
                         e.ctrlKey || e.metaKey
@@ -652,11 +628,11 @@ export function SongTable({
                 } else {
                     // 普通点击: 单选
                     nextIds = new Set([id]);
-                    lastClickIndexRef.current = index;
+                    anchorRef.current = item;
                 }
             } else {
                 nextIds = new Set([item.id]);
-                lastClickIndexRef.current = index;
+                anchorRef.current = item;
             }
             selectedIdsRef.current = nextIds;
             setSelectedIds(nextIds);
@@ -680,7 +656,7 @@ export function SongTable({
                 // 右键项不在选区内 → 替换选区为该项
                 effectiveIds = new Set([item.id]);
                 setSelectedIds(effectiveIds);
-                lastClickIndexRef.current = index;
+                anchorRef.current = item;
             }
             externalOnRowContextMenuRef.current?.(
                 { item, index, selectedItems: resolveSelectedItems(effectiveIds) },
