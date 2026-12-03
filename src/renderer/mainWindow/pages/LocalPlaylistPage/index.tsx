@@ -290,6 +290,7 @@ export default function LocalPlaylistPage() {
                         enableDragSort={!isSearching}
                         onDragSortEnd={handleDragSortEnd}
                         enableSort
+                        sortStorageKey={id ? `playlist.sort.${id}` : undefined}
                         statusColumn={(item) => (
                             <>
                                 <FavoriteButton musicItem={item} size="sm" />

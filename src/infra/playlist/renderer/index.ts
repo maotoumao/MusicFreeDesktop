@@ -31,7 +31,7 @@ import {
     DEFAULT_FAVORITE_PLAYLIST_ID,
     MAX_MUSIC_PER_PLAYLIST,
     type IPlaylistEvent,
-} from './common/constant';
+} from '../common/constant';
 
 // ─── Preload Bridge ───
 
@@ -310,6 +310,8 @@ class PlaylistRenderer {
             this.events.emit('error', e);
         });
     }
+    /** 排在已入队的写入之后执行（仅供旧版顺序修正 legacyOrderFix 使用） */
+    public runAfterPendingWrites = <T>(task: () => Promise<T>) => this.mutationQueue.enqueue(task);
 
     // ─── 初始化 ───
 

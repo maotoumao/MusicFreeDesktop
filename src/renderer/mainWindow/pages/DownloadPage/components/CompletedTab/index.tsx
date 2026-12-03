@@ -162,6 +162,8 @@ export function CompletedTab() {
                     )}
                     onRowDoubleClick={handleRowDoubleClick}
                     showQuality
+                    enableSort
+                    sortStorageKey="downloads.sort"
                     onRowContextMenu={handleRowContextMenu}
                 />
             )}

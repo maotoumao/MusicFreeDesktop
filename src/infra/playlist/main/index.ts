@@ -31,6 +31,7 @@ import {
     type IPlaylistEvent,
 } from '../common/constant';
 import { createQueries, type IPlaylistQueries } from './queries';
+import { registerLegacyOrderFix } from './legacyOrderFix';
 import { musicItemArtwork, musicItemRaw, withShownArtwork } from '@common/musicItemToSlim';
 import { safeStringify, safeParse } from '@common/safeSerialize';
 import type { IBackupProvider, IBackupPlaylist, RestoreMode } from '@appTypes/infra/backup';
@@ -471,6 +472,7 @@ class PlaylistManager {
             },
         );
 
+        registerLegacyOrderFix(this.db, this.queries, (e) => this.broadcastPlaylistEvent(e));
         ipcMain.handle(
             IPC.GET_RAW_MUSIC_ITEM,
             (_evt, platform: string, id: string): IMusic.IMusicItem | null => {

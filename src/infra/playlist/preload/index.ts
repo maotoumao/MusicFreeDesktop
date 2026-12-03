@@ -12,7 +12,8 @@ import type {
     IMusicItemSlim,
     IAddMusicOptions,
 } from '@appTypes/infra/playlist';
-import { IPC, CONTEXT_BRIDGE_KEY, type IPlaylistEvent } from './common/constant';
+import { IPC, CONTEXT_BRIDGE_KEY, type IPlaylistEvent } from '../common/constant';
+import './legacyOrderFix';
 
 const mod = {
     // ─── 歌单 ───

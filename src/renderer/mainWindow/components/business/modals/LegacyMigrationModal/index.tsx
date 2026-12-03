@@ -12,9 +12,9 @@ import Modal from '@renderer/mainWindow/components/ui/Modal';
 import { Button } from '@renderer/mainWindow/components/ui/Button';
 import { ProgressBar } from '@renderer/mainWindow/components/ui/ProgressBar';
 import { showToast } from '@renderer/mainWindow/components/ui/Toast';
-import { syncKV } from '@renderer/common/kvStore';
 import {
     executeMigration,
+    markMigrationCompleted,
     type LegacyDetectResult,
 } from '@renderer/mainWindow/core/legacyMigration';
 import './index.scss';
@@ -31,19 +31,17 @@ export default function LegacyMigrationModal({ close, detectResult }: LegacyMigr
     const { t } = useTranslation();
     const [state, setState] = useState<MigrationState>('idle');
 
-    const markCompleted = useCallback(() => {
-        syncKV.set('migration.v1Completed', true);
-    }, []);
-
     const handleSkip = useCallback(() => {
-        markCompleted();
+        markMigrationCompleted();
         close();
-    }, [markCompleted, close]);
+    }, [close]);
 
     const handleMigrate = useCallback(async () => {
         setState('migrating');
         const result = await executeMigration();
-        markCompleted();
+        // 还没导入任何数据就失败（旧数据库暂时打不开）时不标记完成，下次启动再提示；
+        // 导入过程中失败则照常标记，避免重复导入出重复的歌单
+        if (!result.retryable) markMigrationCompleted();
 
         if (result.success) {
             showToast(
@@ -58,7 +56,7 @@ export default function LegacyMigrationModal({ close, detectResult }: LegacyMigr
         }
 
         close();
-    }, [markCompleted, close, t]);
+    }, [close, t]);
 
     const isMigrating = state === 'migrating';
 
