@@ -33,7 +33,7 @@
         width: 20px;
         height: 20px;
         border-radius: var(--radius-pill);
-        background: #fff;
+        background: var(--color-control-thumb);
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
         transition: transform var(--duration-normal) var(--ease-standard);
         // off 态位置

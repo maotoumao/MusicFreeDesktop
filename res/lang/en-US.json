@@ -557,7 +557,9 @@
         "uninstall_theme_success": "Successfully uninstalled theme {{name}}~",
         "uninstall_theme_fail": "Failed to uninstall theme: {{reason}}",
         "how_to_submit_new_theme": "💡How to submit a new theme: The themes in the theme marketplace are synchronized with the <Github>MusicFreeThemePacks</Github> repository. If you need to submit a new theme, please make a pull request directly.",
-        "load_remote_theme_error": "An error occurred..."
+        "load_remote_theme_error": "An error occurred...",
+        "legacy_badge": "LEGACY",
+        "legacy_hint": "Made for an older app version. Some styles may not apply."
     },
     "migration": {
         "title": "Import Legacy Data",

@@ -13,30 +13,45 @@
  */
 import { ipcRenderer } from 'electron';
 import { THEMEPACK_STORAGE_KEY, THEMEPACK_STYLE_NODE_ID, IPC } from '../common/constant';
+import { syncCompatStyle } from './compatStyle';
 
 /**
- * 从 localStorage 读取缓存的 CSS 并注入到 <style> 节点。
+ * 从 localStorage 读取缓存的 CSS 并注入到 <style> 节点，后面跟兼容段（与主窗口一致）。
  * 如果无缓存则移除已有的 <style> 节点。
  */
 function injectCssFromCache(): void {
-    let styleNode = document.getElementById(THEMEPACK_STYLE_NODE_ID) as HTMLStyleElement | null;
-
-    const raw = localStorage.getItem(THEMEPACK_STORAGE_KEY);
-    if (!raw) {
-        styleNode?.remove();
+    // preload 同步阶段 <head> 可能还没解析出来，等 DOM 就绪再注入
+    if (!document.head) {
+        document.addEventListener('DOMContentLoaded', injectCssFromCache, { once: true });
         return;
     }
 
-    try {
-        const cache = JSON.parse(raw);
+    let styleNode = document.getElementById(THEMEPACK_STYLE_NODE_ID) as HTMLStyleElement | null;
+
+    const cache = readCache();
+    if (cache === null) {
+        styleNode?.remove();
+        styleNode = null;
+    } else {
         if (!styleNode) {
             styleNode = document.createElement('style');
             styleNode.id = THEMEPACK_STYLE_NODE_ID;
             document.head.appendChild(styleNode);
         }
-        styleNode.textContent = cache.css || '';
+        styleNode.textContent = cache.css;
+    }
+    syncCompatStyle(styleNode, cache?.css ?? '', !!cache?.hasIframe);
+}
+
+/** 读取主题缓存；没有缓存、解析失败或内容不可用时返回 null */
+function readCache(): { css: string; hasIframe: boolean } | null {
+    const raw = localStorage.getItem(THEMEPACK_STORAGE_KEY);
+    if (!raw) return null;
+    try {
+        const cache = JSON.parse(raw);
+        return { css: String(cache.css || ''), hasIframe: !!cache.hasIframe };
     } catch {
-        styleNode?.remove();
+        return null;
     }
 }
 

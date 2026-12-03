@@ -62,7 +62,20 @@
         gap: var(--space-1);
     }
 
+    &__name-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+
+        // 名称过长时只截断名称，标记保持完整
+        > :not(.theme-card__name) {
+            flex-shrink: 0;
+        }
+    }
+
     &__name {
+        min-width: 0;
         font-size: var(--text-body-size);
         font-weight: var(--font-weight-bold);
         color: var(--color-text-primary);
