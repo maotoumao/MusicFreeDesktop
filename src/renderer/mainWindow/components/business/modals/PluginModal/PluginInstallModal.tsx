@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useSyncExternalStore } from 'react';
 import { Upload, Link2, Music } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Modal from '@renderer/mainWindow/components/ui/Modal';
@@ -9,7 +9,47 @@ import pluginManager from '@infra/pluginManager/renderer';
 import systemUtil from '@infra/systemUtil/renderer';
 import fsUtil from '@infra/fsUtil/renderer';
 import { cn } from '@common/cn';
+import {
+    formatBatchInstallToast,
+    installPluginFiles,
+    isPluginFile,
+    type IPluginInstallFailure,
+} from './installPluginFiles';
 import './index.scss';
+
+/**
+ * 安装锁：安装会改写共享的插件数据，不并发。放在模块级而不是组件里——
+ * 别的弹窗盖上来时安装弹窗会被卸载，重新挂载后仍要看到进行中的安装。
+ */
+let installLocked = false;
+const installLockListeners = new Set<() => void>();
+
+function setInstallLocked(locked: boolean) {
+    installLocked = locked;
+    installLockListeners.forEach((listener) => listener());
+}
+
+function subscribeInstallLock(listener: () => void) {
+    installLockListeners.add(listener);
+    return () => {
+        installLockListeners.delete(listener);
+    };
+}
+
+function isInstallLocked() {
+    return installLocked;
+}
+
+/** 拿到锁返回 true；已有安装在进行时返回 false */
+function beginInstall(): boolean {
+    if (installLocked) return false;
+    setInstallLocked(true);
+    return true;
+}
+
+function endInstall() {
+    setInstallLocked(false);
+}
 
 interface PluginInstallModalProps {
     close: () => void;
@@ -25,32 +65,30 @@ export default function PluginInstallModal({ close }: PluginInstallModalProps) {
     const { t } = useTranslation();
     const [tab, setTab] = useState<'local' | 'url'>('url');
     const [url, setUrl] = useState('');
-    const [installing, setInstalling] = useState(false);
+    const installing = useSyncExternalStore(subscribeInstallLock, isInstallLocked);
     const [isDragOver, setIsDragOver] = useState(false);
     const dragCounterRef = useRef(0);
 
     // ── 通过文件路径安装（复用于选择和拖拽） ──
-    const installFromPath = useCallback(
-        async (filePath: string) => {
-            setInstalling(true);
+    /**
+     * 逐个安装，汇总成一条提示（只装一个文件时沿用单个安装的提示），全部成功才关闭弹窗。
+     * @param skipped 拖入时被跳过的非插件文件，计入失败
+     */
+    const installFromPaths = useCallback(
+        async (filePaths: string[], skipped: IPluginInstallFailure[] = []) => {
+            if (!beginInstall()) return;
             try {
-                const installResult = await pluginManager.installPlugin(filePath);
-                if (installResult.success) {
-                    showToast(t('plugin.install_successfully'), { type: 'success' });
-                    close();
-                } else {
-                    showToast(
-                        `${t('plugin.install_failed')}: ${installResult.message ?? t('plugin.invalid_plugin')}`,
-                        { type: 'error' },
-                    );
-                }
-            } catch (e: any) {
-                showToast(
-                    `${t('plugin.install_failed')}: ${e?.message ?? t('plugin.invalid_plugin')}`,
-                    { type: 'error' },
+                const result = await installPluginFiles(
+                    filePaths,
+                    (filePath) => pluginManager.installPlugin(filePath),
+                    t('plugin.invalid_plugin'),
+                    skipped,
                 );
+                const toast = formatBatchInstallToast(result, t, filePaths.length + skipped.length);
+                showToast(toast.message, { type: toast.type });
+                if (result.failures.length === 0) close();
             } finally {
-                setInstalling(false);
+                endInstall();
             }
         },
         [close, t],
@@ -68,17 +106,17 @@ export default function PluginInstallModal({ close }: PluginInstallModalProps) {
                         name: t('plugin.musicfree_plugin'),
                     },
                 ],
-                properties: ['openFile'],
+                properties: ['openFile', 'multiSelections'],
             });
             if (result.canceled || !result.filePaths.length) return;
-            await installFromPath(result.filePaths[0]);
+            await installFromPaths(result.filePaths);
         } catch (e: any) {
             showToast(
                 `${t('plugin.install_failed')}: ${e?.message ?? t('plugin.invalid_plugin')}`,
                 { type: 'error' },
             );
         }
-    }, [installFromPath, t]);
+    }, [installFromPaths, t]);
 
     // ── 拖拽事件处理 ──
     const handleDragEnter = useCallback((e: React.DragEvent) => {
@@ -108,26 +146,25 @@ export default function PluginInstallModal({ close }: PluginInstallModalProps) {
             e.stopPropagation();
             dragCounterRef.current = 0;
             setIsDragOver(false);
+            if (isInstallLocked()) return;
 
             const files = Array.from(e.dataTransfer.files);
-
-            const validMimeTypes = [
-                'text/javascript',
-                'application/javascript',
-                'application/x-javascript',
-                'application/json',
-            ];
-            const pluginFile = files.find((f) => validMimeTypes.includes(f.type));
-            if (!pluginFile) {
+            const pluginFiles = files.filter(isPluginFile);
+            if (!pluginFiles.length) {
                 showToast(t('plugin.error_hint_plugin_should_end_with_js_or_json'), {
                     type: 'warn',
                 });
                 return;
             }
-            const realPath = fsUtil.getPathForFile(pluginFile);
-            await installFromPath(realPath);
+            const skipped = files
+                .filter((f) => !isPluginFile(f))
+                .map((f) => ({ name: f.name, reason: t('plugin.invalid_plugin') }));
+            await installFromPaths(
+                pluginFiles.map((f) => fsUtil.getPathForFile(f)),
+                skipped,
+            );
         },
-        [installFromPath, t],
+        [installFromPaths, t],
     );
 
     // ── 网络安装 ──
@@ -148,7 +185,7 @@ export default function PluginInstallModal({ close }: PluginInstallModalProps) {
             return;
         }
 
-        setInstalling(true);
+        if (!beginInstall()) return;
         try {
             const result = await pluginManager.installPlugin(trimmed);
             if (result.success) {
@@ -166,7 +203,7 @@ export default function PluginInstallModal({ close }: PluginInstallModalProps) {
                 { type: 'error' },
             );
         } finally {
-            setInstalling(false);
+            endInstall();
         }
     }, [url, close, t]);
 
@@ -176,6 +213,10 @@ export default function PluginInstallModal({ close }: PluginInstallModalProps) {
             onClose={close}
             title={t('plugin.install_plugin')}
             size="md"
+            // 安装中不能关：关掉再打开会和进行中的安装并发，且它完成时会关掉新开的弹窗
+            closable={!installing}
+            closeOnBackdrop={!installing}
+            closeOnEscape={!installing}
             footer={
                 <>
                     <Button variant="secondary" onClick={close} disabled={installing}>
