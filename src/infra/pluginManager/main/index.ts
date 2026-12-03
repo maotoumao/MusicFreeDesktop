@@ -201,8 +201,8 @@ class PluginManager {
      * JSON 格式：{ plugins: [{ url: "https://..." }, ...] }
      */
     public async installPlugin(urlOrPath: string): Promise<IInstallPluginResult> {
-        // JSON 批量安装支持
-        if (urlOrPath.endsWith('.json')) {
+        // JSON 批量安装支持（扩展名不区分大小写，和安装弹窗识别插件文件的规则一致）
+        if (urlOrPath.toLowerCase().endsWith('.json')) {
             return this.installPluginsFromJson(urlOrPath);
         }
 
@@ -469,6 +469,7 @@ class PluginManager {
             return {
                 success: installed > 0,
                 upToDate: realFailed === 0 && upToDate === pluginUrls.length,
+                installed,
                 failed: realFailed,
                 message: `Installed: ${installed}, Up to date: ${upToDate}, Failed: ${realFailed}`,
             };

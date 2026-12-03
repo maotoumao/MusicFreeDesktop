@@ -283,7 +283,11 @@
         "source_redirect_none": "不重定向",
         "source_redirect_to": "音源重定向至「{{target}}」",
         "source_redirect_no_target": "没有可用的重定向插件",
-        "user_variable_success": "设置成功~"
+        "user_variable_success": "设置成功~",
+        "install_batch_success": "已安装 {{count}} 个插件",
+        "install_batch_result": "已安装 {{installed}} 个，失败 {{failed}} 个：{{details}}",
+        "install_batch_detail": "「{{name}}」（{{reason}}）",
+        "install_batch_separator": "；"
     },
     "download": {
         "title": "下载管理",

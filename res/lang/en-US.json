@@ -283,7 +283,11 @@
         "source_redirect_none": "No Redirect",
         "source_redirect_to": "Redirected to \"{{target}}\"",
         "source_redirect_no_target": "No available redirect plugins",
-        "user_variable_success": "Setting Successful~"
+        "user_variable_success": "Setting Successful~",
+        "install_batch_success": "Installed {{count}} plugins",
+        "install_batch_result": "Installed {{installed}}, failed {{failed}}: {{details}}",
+        "install_batch_detail": "{{name}} ({{reason}})",
+        "install_batch_separator": "; "
     },
     "download": {
         "title": "Download Management",
