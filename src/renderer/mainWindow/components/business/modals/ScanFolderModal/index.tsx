@@ -93,7 +93,7 @@ export default function ScanFolderModal({ close }: ScanFolderModalProps) {
     // ── 添加文件夹（仅修改本地状态） ──
     const handleAddFolder = useCallback(async () => {
         const result = await systemUtil.showOpenDialog({
-            properties: ['openDirectory'],
+            properties: ['openDirectory', 'multiSelections'],
         });
         if (result.canceled || result.filePaths.length === 0) return;
 

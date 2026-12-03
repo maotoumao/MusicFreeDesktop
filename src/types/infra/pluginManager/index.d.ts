@@ -56,11 +56,13 @@ export interface IPluginCacheData {
 
 /**
  * 安装插件的结果。upToDate 表示没有安装是因为已装有内容完全相同的插件，或已装版本高于新版本
- * （版本相同但内容不同时照常安装）；failed 为插件列表（.json）中真正安装失败的数量（不含 upToDate）。
+ * （版本相同但内容不同时照常安装）；installed / failed 为插件列表（.json）中安装成功 / 真正安装失败的数量
+ * （failed 不含 upToDate）。
  */
 export interface IInstallPluginResult {
     success: boolean;
     upToDate?: boolean;
+    installed?: number;
     failed?: number;
     message?: string;
 }
