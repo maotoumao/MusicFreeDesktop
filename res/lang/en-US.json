@@ -345,6 +345,8 @@
             "launch_at_login_desc": "Start automatically when you sign in and stay in the system tray",
             "language_label": "Language",
             "language_desc": "Interface display language",
+            "reduce_effects_label": "Reduce visual effects",
+            "reduce_effects_desc": "Turns off background blur (frosted glass) to reduce GPU load. Try this if the app stutters or freezes with animated themes.",
             "max_history_label": "Search history limit",
             "max_history_desc": "For search history display and recall",
             "history_count": "{{count}} entries",

@@ -345,6 +345,8 @@
             "launch_at_login_desc": "开机后自动启动并收起到系统托盘",
             "language_label": "语言",
             "language_desc": "界面显示语言",
+            "reduce_effects_label": "减少视觉特效",
+            "reduce_effects_desc": "关闭背景模糊（毛玻璃）以降低 GPU 负载。使用动态主题时若卡顿或无响应，可尝试开启。",
             "max_history_label": "搜索记录保留条数",
             "max_history_desc": "用于搜索历史展示与回溯",
             "history_count": "{{count}} 条",

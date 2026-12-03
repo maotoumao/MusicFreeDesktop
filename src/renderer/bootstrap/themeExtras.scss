@@ -15,3 +15,14 @@
     --color-window-close-hover-bg: rgb(232, 17, 35);
     --color-window-close-hover-text: rgb(255, 255, 255);
 }
+
+// ── 动态背景主题：只关 backdrop-filter ──
+// 带 iframe 的主题由 themepack 自动加上（见 themepack/preload/iframeBackground）；
+// 不动 blur token，全屏播放器背景等 filter 模糊照常。
+:root.no-backdrop {
+    *,
+    *::before,
+    *::after {
+        backdrop-filter: none !important;
+    }
+}

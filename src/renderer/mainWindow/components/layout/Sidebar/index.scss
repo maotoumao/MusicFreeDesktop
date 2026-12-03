@@ -14,6 +14,13 @@
     z-index: var(--z-sidebar);
     padding: var(--space-6) 0 var(--space-6) var(--space-4);
 
+    // 没了毛玻璃，侧栏下面直接是动态背景：底色不透明度至少 0.85，色相不变
+    @supports (color: rgb(from red r g b / max(alpha, 0.5))) {
+        :root.no-backdrop & {
+            background-color: rgb(from var(--color-bg-sidebar) r g b / max(alpha, 0.85));
+        }
+    }
+
     // ── Logo ──
 
     &__logo {
