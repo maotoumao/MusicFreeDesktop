@@ -1,0 +1,17 @@
+// ============================================================================
+// 主题相关的补充全局样式（由 global.scss 引入）
+// ============================================================================
+
+// ── 补充的语义层 token（与 global.scss § 2 同层，运行时可被主题覆盖） ──
+:root {
+    // 内容区遮罩：铺在主内容区底下，动态背景（iframe、视频）上提高文字对比度，由主题按需设置。
+    // 旧版主题和带 iframe 的主题未设置时，加载时会给一个保守值（见 themepack/common/themeCompat）
+    --color-bg-content-scrim: transparent;
+
+    // 开关、进度条的圆形旋钮
+    --color-control-thumb: rgb(255, 255, 255);
+
+    // 窗口关闭按钮 hover（沿用 Windows 系统的红色）
+    --color-window-close-hover-bg: rgb(232, 17, 35);
+    --color-window-close-hover-text: rgb(255, 255, 255);
+}

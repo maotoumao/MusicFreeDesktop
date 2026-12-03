@@ -43,4 +43,6 @@
     // 用 margin 而非 padding 为 PlayerBar 腾出空间，
     // 这样滚动条轨道在 margin 区域之前就结束，不会被 PlayerBar 遮挡。
     margin-bottom: calc(var(--size-player-h) + var(--space-5));
+    // 内容区遮罩：动态背景上提高文字对比度（默认透明）
+    background: var(--color-bg-content-scrim);
 }

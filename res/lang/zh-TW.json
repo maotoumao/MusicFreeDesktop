@@ -557,7 +557,9 @@
         "uninstall_theme_success": "卸載主題「{{name}}」成功~",
         "uninstall_theme_fail": "卸載主題失敗: {{reason}}",
         "how_to_submit_new_theme": "💡如何提交新主題: 主題市場中的主題與 <Github>MusicFreeThemePacks</Github> 倉庫同步，如果需要提交新主題請直接提PR。",
-        "load_remote_theme_error": "出錯啦..."
+        "load_remote_theme_error": "出錯啦...",
+        "legacy_badge": "舊版主題",
+        "legacy_hint": "為舊版應用程式製作，部分樣式可能無法套用"
     },
     "migration": {
         "title": "匯入舊版資料",

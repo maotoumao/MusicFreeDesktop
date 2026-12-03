@@ -27,6 +27,7 @@ interface IMod {
     installThemePack(mfthemePath: string): Promise<IThemePack | null>;
     installRemoteThemePack(remoteUrl: string): Promise<IThemePack | null>;
     uninstallThemePack(themePack: IThemePack): Promise<void>;
+    findLegacyThemes(themePackPaths: string[]): Promise<string[]>;
 }
 
 const mod = window[CONTEXT_BRIDGE_KEY as any] as unknown as IMod;
@@ -141,6 +142,14 @@ class ThemePackRenderer {
         if (current?.path === themePack.path) {
             await this.selectTheme(null);
         }
+    }
+
+    /**
+     * 找出其中的旧版主题（只写了 --textColor 等旧变量，加载时自动映射，部分样式可能不生效）。
+     * @returns 旧版主题的路径
+     */
+    public findLegacyThemes(themePackPaths: string[]): Promise<string[]> {
+        return mod.findLegacyThemes(themePackPaths);
     }
 
     /**

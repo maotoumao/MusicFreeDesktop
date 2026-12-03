@@ -3,12 +3,14 @@ import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import themePack, { useCurrentThemePack, useInstalledThemePacks } from '@infra/themepack/renderer';
 import type { IThemePack } from '@appTypes/infra/themepack';
+import { Badge } from '@renderer/mainWindow/components/ui/Badge';
 import { Button } from '@renderer/mainWindow/components/ui/Button';
 import { showModal } from '@renderer/mainWindow/components/ui/Modal/modalManager';
 import { showContextMenu } from '@renderer/mainWindow/components/ui/ContextMenu/contextMenuManager';
 import { showToast } from '@renderer/mainWindow/components/ui/Toast';
 import { ThemeCard } from '../ThemeCard';
 import { ThemePreview } from '../ThemePreview';
+import { useLegacyThemes } from './useLegacyThemes';
 import './index.scss';
 
 /**
@@ -21,6 +23,7 @@ export default function LocalThemes() {
     const { t } = useTranslation();
     const installedPacks = useInstalledThemePacks();
     const currentPack = useCurrentThemePack();
+    const legacyPaths = useLegacyThemes(installedPacks);
 
     const handleSelect = useCallback(async (pack: IThemePack | null) => {
         await themePack.selectTheme(pack);
@@ -85,6 +88,13 @@ export default function LocalThemes() {
                         key={pack.hash}
                         name={pack.name}
                         author={pack.author}
+                        badge={
+                            legacyPaths.has(pack.path) ? (
+                                <Badge colorScheme="warn" title={t('theme.legacy_hint')}>
+                                    {t('theme.legacy_badge')}
+                                </Badge>
+                            ) : undefined
+                        }
                         active={isActive}
                         preview={
                             <ThemePreview

@@ -7,6 +7,8 @@ export interface ThemeCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'ti
     name: string;
     /** 主题作者 */
     author?: string;
+    /** 名称旁的标记（如「旧版主题」） */
+    badge?: ReactNode;
     /** 预览区内容 */
     preview: ReactNode;
     /** 是否为当前激活主题 */
@@ -32,6 +34,7 @@ export interface ThemeCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'ti
 export function ThemeCard({
     name,
     author,
+    badge,
     preview,
     active = false,
     footer,
@@ -60,8 +63,11 @@ export function ThemeCard({
         >
             <div className="theme-card__preview">{preview}</div>
             <div className="theme-card__info">
-                <div className="theme-card__name" title={name}>
-                    {name}
+                <div className="theme-card__name-row">
+                    <div className="theme-card__name" title={name}>
+                        {name}
+                    </div>
+                    {badge}
                 </div>
                 {author && (
                     <div className="theme-card__author" title={author}>
