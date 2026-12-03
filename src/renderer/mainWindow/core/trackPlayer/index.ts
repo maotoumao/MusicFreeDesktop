@@ -23,6 +23,7 @@ import { type IAudioController, createAudioController } from './audioController'
 import PlayQueue from './playQueue';
 import LyricManager from './lyricManager';
 import type { ICurrentLyric, IPlayOptions, IResolveSourceOptions } from './types';
+import { isHigherQuality, resolveSourcePreferLocal } from './resolveSourcePreferLocal';
 import {
     store,
     currentMusicAtom,
@@ -491,9 +492,11 @@ class TrackPlayer {
             const fullItem = await playlistManager.getRawMusicItem(current.platform, current.id);
             const musicItem = fullItem ?? (current as IMusic.IMusicItem);
 
-            // 切换音质：仅在音质匹配时使用本地文件
+            // 切换音质：仅在音质匹配时使用本地文件（插件失效时的退路见 resolveSourcePreferLocal）
             const result = await this.resolveSource(musicItem, quality, {
                 requireQualityMatch: true,
+                acceptLocalFallback: (local) =>
+                    isHigherQuality(local.quality, store.get(qualityAtom), QUALITY_KEYS),
             });
             if (superseded()) return null;
 
@@ -508,15 +511,13 @@ class TrackPlayer {
                 store.set(qualityAtom, result.quality!);
                 return result.quality === quality;
             } else {
-                // 无结果，恢复原状态
-                store.set(qualityAtom, prevQuality);
+                // 无结果，恢复播放状态（音质标记切换期间没动过，不回写）
                 store.set(playerStateAtom, this.audioController.playerState);
                 return false;
             }
         } catch {
             if (superseded()) return null;
-            // 切换失败，恢复原音质标记
-            store.set(qualityAtom, prevQuality);
+            // 切换失败，恢复播放状态
             store.set(playerStateAtom, this.audioController.playerState);
             return false;
         }
@@ -736,6 +737,7 @@ class TrackPlayer {
             this.audioController.setTrackSource(result, musicItem);
             this.audioController.seekTo(seekTime);
             this.audioController.play();
+            if (result.quality) store.set(qualityAtom, result.quality);
         } catch (e) {
             if (seq !== this.loadSeq) return;
             await this.handlePlayError(target, e);
@@ -822,28 +824,26 @@ class TrackPlayer {
         return config === 'higher' ? 'higher' : 'lower';
     }
 
-    /**
-     * 解析音源：优先使用已下载的本地文件，否则调用插件获取。
-     */
+    /** 解析音源：优先使用已下载的本地文件，否则调用插件获取（见 resolveSourcePreferLocal） */
     private async resolveSource(
         musicItem: IMusic.IMusicItem,
         quality: IMusic.IQualityKey,
         opts?: IResolveSourceOptions,
     ): Promise<IPlugin.IMediaSourceResult | null> {
-        const localSource = await this.tryLocalSource(
-            musicItem,
-            opts?.requireQualityMatch ? quality : undefined,
-        );
-        return (
-            localSource ??
-            (await pluginManager.adapters.getMediaSource({
-                hash: pluginManager.getPluginByPlatform(musicItem.platform)?.hash ?? '',
-                musicItem,
-                quality,
-                qualityOrder: QUALITY_KEYS,
-                qualityFallbackOrder: this.getQualityFallbackOrder(),
-            }))
-        );
+        return resolveSourcePreferLocal({
+            quality,
+            requireQualityMatch: opts?.requireQualityMatch,
+            acceptLocalFallback: opts?.acceptLocalFallback,
+            tryLocal: (targetQuality) => this.tryLocalSource(musicItem, targetQuality),
+            fetchFromPlugin: () =>
+                pluginManager.adapters.getMediaSource({
+                    hash: pluginManager.getPluginByPlatform(musicItem.platform)?.hash ?? '',
+                    musicItem,
+                    quality,
+                    qualityOrder: QUALITY_KEYS,
+                    qualityFallbackOrder: this.getQualityFallbackOrder(),
+                }),
+        });
     }
 }
 
