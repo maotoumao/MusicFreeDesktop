@@ -30,8 +30,8 @@
         }
 
         &--close:hover {
-            background-color: #e81123;
-            color: #fff;
+            background-color: var(--color-window-close-hover-bg);
+            color: var(--color-window-close-hover-text);
         }
     }
 }

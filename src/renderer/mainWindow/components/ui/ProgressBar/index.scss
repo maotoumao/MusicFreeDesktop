@@ -28,7 +28,7 @@
         position: absolute;
         inset: 0;
         border-radius: var(--radius-pill);
-        background: rgba(255, 255, 255, 0.06);
+        background: var(--color-fill-subtle);
         pointer-events: none;
     }
 
@@ -50,7 +50,7 @@
         width: 12px;
         height: 12px;
         border-radius: var(--radius-pill);
-        background: #fff;
+        background: var(--color-control-thumb);
         box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
         pointer-events: none;
         transition: transform var(--duration-fast) var(--ease-standard);

@@ -34,6 +34,8 @@ import {
     IPC,
     CONTEXT_BRIDGE_KEY,
 } from '../common/constant';
+import { injectCompatStyle, removeCompatStyle } from './compatStyle';
+import { findLegacyThemes } from './legacyThemeFlag';
 
 // ─── 路径 ───
 
@@ -256,17 +258,17 @@ async function parseThemePack(themePackPath: string, builtin = false): Promise<I
 }
 
 /**
- * 读取主题包的 CSS 内容。如果 index.css 不存在则返回空字符串。
+ * 读取主题包的 CSS 内容。index.css 不存在时返回空字符串，其他读取错误（被占用等）返回 null。
  * 校验路径合法性，拒绝非安装目录下的路径。
  */
-async function readThemeCss(themePackPath: string): Promise<string> {
+async function readThemeCss(themePackPath: string): Promise<string | null> {
     if (!validateThemePackPath(themePackPath)) return '';
     try {
         const cssPath = path.resolve(themePackPath, 'index.css');
         const raw = await fsp.readFile(cssPath, 'utf-8');
         return replaceAlias(raw, themePackPath);
-    } catch {
-        return '';
+    } catch (e) {
+        return (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? '' : null;
     }
 }
 
@@ -295,8 +297,8 @@ function whenParentReady(
     }
 }
 
-/** 注入或更新 <style> 节点 */
-function injectCss(css: string): void {
+/** 注入或更新 <style> 节点，后面跟兼容段（见 compatStyle） */
+function injectCss(css: string, hasIframe: boolean): void {
     let styleNode = document.getElementById(THEMEPACK_STYLE_NODE_ID) as HTMLStyleElement | null;
     if (!styleNode) {
         styleNode = document.createElement('style');
@@ -307,11 +309,13 @@ function injectCss(css: string): void {
         );
     }
     styleNode.textContent = css;
+    injectCompatStyle(styleNode, css, hasIframe);
 }
 
 /** 移除 <style> 节点 */
 function removeCss(): void {
     document.getElementById(THEMEPACK_STYLE_NODE_ID)?.remove();
+    removeCompatStyle();
 }
 
 /** 渲染 blurHash 到全屏 <canvas> 占位层 */
@@ -435,7 +439,7 @@ function readCache(): IThemePackCache | null {
     }
 }
 
-function writeCache(themePack: IThemePack, css: string): void {
+function writeCache(themePack: IThemePack, css: string): boolean {
     const cache: IThemePackCache = {
         path: themePack.path,
         hash: themePack.hash,
@@ -445,8 +449,10 @@ function writeCache(themePack: IThemePack, css: string): void {
     };
     try {
         localStorage.setItem(THEMEPACK_STORAGE_KEY, JSON.stringify(cache));
+        return true;
     } catch {
         // localStorage 已满或不可用，忽略
+        return false;
     }
 }
 
@@ -459,8 +465,8 @@ function clearCache(): void {
 const cachedTheme = readCache();
 if (cachedTheme) {
     // 立即注入 CSS — 首帧即生效
-    if (cachedTheme.css) {
-        injectCss(cachedTheme.css);
+    if (cachedTheme.css || cachedTheme.hasIframe) {
+        injectCss(cachedTheme.css, cachedTheme.hasIframe);
     }
     // 有 iframe + blurHash → 渲染占位层
     if (cachedTheme.hasIframe && cachedTheme.blurHash) {
@@ -494,13 +500,13 @@ async function initCurrentTheme(): Promise<IThemePack | null> {
         return null;
     }
 
-    // 校验 hash 是否一致（防止主题包被外部修改）
+    // 校验 config.json 和 CSS 是否与缓存一致（防止主题包被外部修改）；CSS 读取临时失败时沿用缓存
+    const css = (await readThemeCss(themePack.path)) ?? cache.css;
+    if (themePack.hash !== cache.hash || css !== cache.css) {
+        injectCss(css, !!themePack.iframe?.app);
+        if (writeCache(themePack, css)) ipcRenderer.send(IPC.THEME_SWITCHED); // 辅助窗口按缓存重载
+    }
     if (themePack.hash !== cache.hash) {
-        // 数据不一致 → 重新加载 CSS 和缓存
-        const css = await readThemeCss(themePack.path);
-        injectCss(css);
-        writeCache(themePack, css);
-
         // blurHash 可能也变了 → 先移除旧的，再按需重新渲染
         removeBlurHash();
         if (themePack.iframe?.app && themePack.blurHash) {
@@ -541,8 +547,8 @@ async function selectTheme(themePack: IThemePack | null): Promise<void> {
     }
 
     // 读取并注入 CSS
-    const css = await readThemeCss(themePack.path);
-    injectCss(css);
+    const css = (await readThemeCss(themePack.path)) ?? '';
+    injectCss(css, !!themePack.iframe?.app);
 
     // 写入缓存
     writeCache(themePack, css);
@@ -684,6 +690,7 @@ const mod = {
     installThemePack,
     installRemoteThemePack,
     uninstallThemePack,
+    findLegacyThemes,
 };
 
 contextBridge.exposeInMainWorld(CONTEXT_BRIDGE_KEY, mod);
