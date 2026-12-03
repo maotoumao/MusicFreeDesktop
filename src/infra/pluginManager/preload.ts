@@ -115,19 +115,22 @@ async function getMediaSource(
 
 // ─── 事件监听（支持多回调） ───
 
-type PluginListChangedCallback = (plugins: IPlugin.IPluginDelegate[]) => void;
+type PluginListChangedCallback = (plugins: IPlugin.IPluginDelegate[], meta: IPluginMetaAll) => void;
 
 const listChangedCallbacks = new Set<PluginListChangedCallback>();
 
-ipcRenderer.on(IPC_PLUGIN_LIST_CHANGED, (_event, plugins: IPlugin.IPluginDelegate[]) => {
-    for (const cb of listChangedCallbacks) {
-        try {
-            cb(plugins);
-        } catch (err) {
-            console.error('[PluginManager Preload] Callback error:', err);
+ipcRenderer.on(
+    IPC_PLUGIN_LIST_CHANGED,
+    (_event, plugins: IPlugin.IPluginDelegate[], meta: IPluginMetaAll) => {
+        for (const cb of listChangedCallbacks) {
+            try {
+                cb(plugins, meta);
+            } catch (err) {
+                console.error('[PluginManager Preload] Callback error:', err);
+            }
         }
-    }
-});
+    },
+);
 
 function onPluginListChanged(callback: PluginListChangedCallback): () => void {
     listChangedCallbacks.add(callback);

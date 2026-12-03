@@ -67,6 +67,18 @@ export class PluginStorage {
         this.scheduleSave();
     }
 
+    /**
+     * 把 fromHash 的数据并入 toHash（同名键以 fromHash 为准），fromHash 保留。
+     * 插件换 hash（更新、同 platform 覆盖安装）时用：新代码写入的只是空状态下的默认值，以旧数据为准。
+     */
+    copyNamespace(fromHash: string, toHash: string): void {
+        const from = this.data[fromHash];
+        if (from && fromHash !== toHash) {
+            this.data[toHash] = { ...this.data[toHash], ...from };
+            this.scheduleSave();
+        }
+    }
+
     /** 立即写入（应用退出时调用） */
     flush(): void {
         if (this.writeTimer) {
