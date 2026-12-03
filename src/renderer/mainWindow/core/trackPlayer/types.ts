@@ -19,4 +19,6 @@ export interface IPlayOptions {
 export interface IResolveSourceOptions {
     /** 为 true 时，仅在本地已下载文件的音质与目标音质一致时才使用本地文件（切换音质场景） */
     requireQualityMatch?: boolean;
+    /** requireQualityMatch 时插件拿不到音源：是否改用这个音质不一致的本地文件（不传则不回退） */
+    acceptLocalFallback?: (local: IPlugin.IMediaSourceResult) => boolean;
 }
