@@ -9,6 +9,8 @@
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 
+import { getPluginAxios } from './legacyPluginAxios';
+
 /**
  * 创建插件沙箱中可用的 _require 函数。
  * 白名单模块列表参考旧版 plugin-manager。
@@ -36,7 +38,7 @@ export function createPluginRequire(
                 mod = require('cheerio');
                 break;
             case 'axios':
-                mod = require('axios').default ?? require('axios');
+                mod = getPluginAxios();
                 break;
             case 'dayjs':
                 mod = require('dayjs');
@@ -67,11 +69,15 @@ export function createPluginRequire(
                 break;
             }
             default:
-                throw new Error(`Module "${moduleId}" is not available in plugin sandbox`);
+                // 与旧版一致：白名单外的模块返回 null，由插件自行判断
+                console.warn(
+                    `[PluginSandbox] Module "${moduleId}" is not available in plugin sandbox`,
+                );
+                return null;
         }
 
-        // 旧版兼容：设置 .default 属性（与旧版 _require 行为一致）
-        if (mod && typeof mod === 'object' && !mod.default) {
+        // 旧版兼容：设置 .default 属性（与旧版 _require 行为一致；dayjs、big-integer 导出的是函数）
+        if (mod && (typeof mod === 'object' || typeof mod === 'function') && !mod.default) {
             mod.default = mod;
         }
 

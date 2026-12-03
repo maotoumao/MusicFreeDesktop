@@ -72,6 +72,10 @@ pnpm install
 pnpm run dev
 ```
 
+应用单测 `pnpm test` 需要 Node.js 22（与构建工作流一致）；`scripts/test/` 下的两个 `.cjs` 是测试启动代码。
+
+> The app unit tests (`pnpm test`) need Node.js 22, the same as the build workflow; the two `.cjs` files under `scripts/test/` are the test bootstrap.
+
 ---
 
 ## 🎨 代码规范 | Code Style
