@@ -28,7 +28,6 @@ import {
     THEMEPACK_STORAGE_KEY,
     THEMEPACK_STYLE_NODE_ID,
     THEMEPACK_BLURHASH_NODE_ID,
-    THEMEPACK_IFRAME_NODE_ID,
     THEMEPACK_DIR_NAME,
     BUILTIN_THEME_DIR_NAME,
     IPC,
@@ -36,6 +35,8 @@ import {
 } from '../common/constant';
 import { injectCompatStyle, removeCompatStyle } from './compatStyle';
 import { findLegacyThemes } from './legacyThemeFlag';
+import { applyIframe, destroyIframe, setNoBackdrop } from './iframeBackground';
+import { Generation } from '../common/generation';
 
 // ─── 路径 ───
 
@@ -310,12 +311,14 @@ function injectCss(css: string, hasIframe: boolean): void {
     }
     styleNode.textContent = css;
     injectCompatStyle(styleNode, css, hasIframe);
+    setNoBackdrop(hasIframe);
 }
 
 /** 移除 <style> 节点 */
 function removeCss(): void {
     document.getElementById(THEMEPACK_STYLE_NODE_ID)?.remove();
     removeCompatStyle();
+    setNoBackdrop(false);
 }
 
 /** 渲染 blurHash 到全屏 <canvas> 占位层 */
@@ -372,60 +375,7 @@ function removeBlurHash(): void {
     setTimeout(() => el.remove(), 400);
 }
 
-/** 移除背景 iframe */
-function destroyIframe(): void {
-    document.getElementById(THEMEPACK_IFRAME_NODE_ID)?.remove();
-}
-
-/**
- * 创建背景 iframe。
- * 本地 HTML 使用 srcdoc 加载，远程 URL 使用 src。
- * iframe onload 后淡出 blurHash。
- */
-async function applyIframe(themePack: IThemePack): Promise<void> {
-    destroyIframe();
-
-    if (!themePack.iframe?.app) return;
-
-    const iframeSource = themePack.iframe.app;
-    const iframe = document.createElement('iframe');
-    iframe.id = THEMEPACK_IFRAME_NODE_ID;
-    iframe.setAttribute('scrolling', 'no');
-    iframe.setAttribute('frameborder', '0');
-    // sandbox: 允许脚本执行（动画）但限制同源访问，防止主题包访问父窗口 API
-    iframe.setAttribute('sandbox', 'allow-scripts');
-    iframe.setAttribute('allow', 'autoplay; fullscreen'); // 允许自动播放和全屏（如果主题需要）
-    iframe.style.cssText = [
-        'position: fixed',
-        'top: 0',
-        'left: 0',
-        'width: 100%',
-        'height: 100%',
-        'border: none',
-        'z-index: 0',
-        'pointer-events: none',
-        'opacity: 0',
-        'transition: opacity 0.3s ease-in',
-    ].join(';');
-
-    iframe.onload = () => {
-        iframe.style.opacity = '1';
-        removeBlurHash();
-    };
-
-    if (iframeSource.startsWith('http://') || iframeSource.startsWith('https://')) {
-        iframe.src = iframeSource;
-    } else {
-        // 本地文件路径 — 安全解析后读取并注入
-        const htmlPath = resolveThemePath(iframeSource, themePack.path);
-        if (htmlPath) {
-            const rawHtml = await fsp.readFile(htmlPath, 'utf-8');
-            iframe.srcdoc = replaceAlias(rawHtml, themePack.path);
-        }
-    }
-
-    document.body.prepend(iframe);
-}
+const iframeDeps = { resolveThemePath, replaceAlias, removeBlurHash };
 
 // ─── 缓存 ───
 
@@ -516,7 +466,7 @@ async function initCurrentTheme(): Promise<IThemePack | null> {
 
     // 加载 iframe（如有）
     if (themePack.iframe?.app) {
-        await applyIframe(themePack);
+        await applyIframe(themePack, iframeDeps);
     } else {
         // 无 iframe → 移除可能残留的 blurHash
         removeBlurHash();
@@ -529,7 +479,10 @@ async function initCurrentTheme(): Promise<IThemePack | null> {
  * 切换主题。
  * 传入 null 清除当前主题。
  */
+const themeSelection = new Generation(); // 连续切换时，读 CSS 回来晚的旧请求不再落地
+
 async function selectTheme(themePack: IThemePack | null): Promise<void> {
+    const selection = themeSelection.bump();
     // 清除旧的 iframe 和 blurHash
     destroyIframe();
     removeBlurHash();
@@ -548,22 +501,21 @@ async function selectTheme(themePack: IThemePack | null): Promise<void> {
 
     // 读取并注入 CSS
     const css = (await readThemeCss(themePack.path)) ?? '';
+    if (!themeSelection.isCurrent(selection)) return;
     injectCss(css, !!themePack.iframe?.app);
 
-    // 写入缓存
+    // 写入缓存，通知其他窗口（辅助窗口只读缓存里的 CSS，不必等 iframe）
     writeCache(themePack, css);
+    ipcRenderer.send(IPC.THEME_SWITCHED);
 
     // 如果有 iframe → 先渲染 blurHash 占位，再加载 iframe
     if (themePack.iframe?.app) {
         if (themePack.blurHash) {
             renderBlurHash(themePack.blurHash);
         }
-        await applyIframe(themePack);
+        await applyIframe(themePack, iframeDeps);
         // 如果没有 blurHash 但有 iframe，iframe onload 不会调 removeBlurHash（也没有东西要移除）
     }
-
-    // 通知其他窗口
-    ipcRenderer.send(IPC.THEME_SWITCHED);
 }
 
 /** 加载内置主题包元数据 */

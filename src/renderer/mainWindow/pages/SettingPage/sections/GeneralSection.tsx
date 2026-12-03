@@ -16,7 +16,7 @@ import { clearSearchHistory, truncateSearchHistory } from '../../../common/searc
  * 常规设置
  *
  * 配置项：checkUpdate、closeBehavior、launchAtLogin、language、maxHistoryLength、
- *         taskbarThumb、musicListHideColumns、缓存
+ *         taskbarThumb、musicListHideColumns、reduceEffects、缓存
  */
 export function GeneralSection() {
     const { t } = useTranslation();
@@ -28,6 +28,7 @@ export function GeneralSection() {
     const [columnsHidden, setColumnsHidden] = useConfigValue('normal.musicListHideColumns');
     const [useCustomTrayMenu, setUseCustomTrayMenu] = useConfigValue('normal.useCustomTrayMenu');
     const [launchAtLogin, setLaunchAtLogin] = useConfigValue('normal.launchAtLogin');
+    const [reduceEffects, setReduceEffects] = useConfigValue('normal.reduceEffects');
     const supportsLaunchAtLogin =
         window.globalContext.platform === 'win32' || window.globalContext.platform === 'darwin';
 
@@ -105,6 +106,11 @@ export function GeneralSection() {
                         options={languageOptions}
                     />
                 }
+            />
+            <SettingRow
+                label={t('settings.general.reduce_effects_label')}
+                description={t('settings.general.reduce_effects_desc')}
+                control={<Toggle checked={reduceEffects ?? false} onChange={setReduceEffects} />}
             />
             <SettingRow
                 label={t('settings.general.max_history_label')}

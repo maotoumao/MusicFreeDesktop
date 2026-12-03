@@ -345,6 +345,8 @@
             "launch_at_login_desc": "開機後自動啟動並收到系統列",
             "language_label": "語言",
             "language_desc": "介面顯示語言",
+            "reduce_effects_label": "減少視覺特效",
+            "reduce_effects_desc": "關閉背景模糊（毛玻璃）以降低 GPU 負載。使用動態主題時若畫面不順或應用程式無回應，可試著開啟。",
             "max_history_label": "搜尋記錄保留條數",
             "max_history_desc": "用於搜尋歷史展示與回溯",
             "history_count": "{{count}} 條",

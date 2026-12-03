@@ -20,6 +20,8 @@ interface _IAppConfig {
     'normal.language': string;
     /** [win32/darwin] 开机自启（启动后收起到托盘） */
     'normal.launchAtLogin': boolean;
+    /** 减少视觉特效（关闭背景模糊） */
+    'normal.reduceEffects': boolean;
 
     /** 歌单内搜索区分大小写 */
     'playMusic.caseSensitiveInSearch': boolean;
