@@ -15,6 +15,7 @@
         "format:check": "prettier . --check",
         "lint": "eslint ./src",
         "lint:fix": "eslint ./src --fix",
+        "test": "node --no-experimental-strip-types --require ./scripts/test/register.cjs --test \"src/**/*.test.ts\"",
         "lint-staged": "lint-staged",
         "prepare": "husky"
     },

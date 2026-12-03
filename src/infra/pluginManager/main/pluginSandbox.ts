@@ -34,13 +34,39 @@ export function computeHash(code: string): string {
     return crypto.createHash('sha256').update(code).digest('hex');
 }
 
+/** 沙箱内的 console：转发宿主 console 的全部方法 */
+function createSandboxConsole(): Record<string, (...args: unknown[]) => void> {
+    const sandboxConsole: Record<string, (...args: unknown[]) => void> = {};
+    for (const key of Object.keys(console) as Array<keyof Console>) {
+        const fn = console[key];
+        if (typeof fn === 'function') {
+            sandboxConsole[key] = (fn as (...args: unknown[]) => void).bind(console);
+        }
+    }
+    return sandboxConsole;
+}
+
+/** 宿主有才注入（Win7 构建的 Node 16 没有 Headers、structuredClone 等，插件可自行 polyfill） */
+function hostGlobalsIfPresent(names: string[]): Record<string, unknown> {
+    const result: Record<string, unknown> = {};
+    for (const name of names) {
+        const value = (globalThis as Record<string, unknown>)[name];
+        if (value !== undefined) result[name] = value;
+    }
+    return result;
+}
+
 /**
  * 创建受保护的沙箱全局对象。
  * 使用 Proxy 保护预注入的全局变量不被覆盖或删除，
  * 但允许插件代码创建新的全局变量（var/function 声明需要）。
+ * reservedKeys：创建 context 后才填入、同样需要冻结的键。
  */
-function createProtectedGlobal(globals: Record<string, any>): Record<string, any> {
-    const frozenKeys = new Set(Object.keys(globals));
+function createProtectedGlobal(
+    globals: Record<string, any>,
+    reservedKeys: string[] = [],
+): Record<string, any> {
+    const frozenKeys = new Set([...Object.keys(globals), ...reservedKeys]);
 
     return new Proxy(globals, {
         set(target, prop, value) {
@@ -87,7 +113,7 @@ function createProtectedGlobal(globals: Record<string, any>): Record<string, any
 export function executePluginCode(
     code: string,
     hash: string,
-    pluginStorage: PluginStorage,
+    pluginStorage: Pick<PluginStorage, 'getItem' | 'setItem' | 'removeItem'>,
     pluginPath: string,
     sandboxOptions?: ISandboxOptions,
 ): IPlugin.IPluginInstance | null {
@@ -124,33 +150,29 @@ export function executePluginCode(
         (key: string) => pluginStorage.removeItem(hash, key),
     );
 
-    // 创建沙箱全局对象
-    const sandboxGlobals = createProtectedGlobal({
+    // 沙箱全局变量（预注入的键会被冻结）
+    const globals: Record<string, any> = {
         // Node.js 模块系统
         module: moduleObj,
         exports: moduleExports,
         require: _require,
         __musicfree_require: _require,
 
-        // 安全的 console
-        console: {
-            log: console.log.bind(console),
-            warn: console.warn.bind(console),
-            error: console.error.bind(console),
-            info: console.info.bind(console),
-            debug: console.debug.bind(console),
-            trace: console.trace.bind(console),
-        },
+        // 代理宿主 console 的全部方法（time、group、table 等）
+        console: createSandboxConsole(),
 
         // 环境对象
         env,
         process: _process,
 
-        // 定时器
+        // 定时器 / 任务调度
         setTimeout,
         clearTimeout,
         setInterval,
         clearInterval,
+        setImmediate,
+        clearImmediate,
+        queueMicrotask,
 
         // Promise & async
         Promise,
@@ -177,6 +199,8 @@ export function executePluginCode(
         AbortSignal,
         fetch: globalThis.fetch,
         Blob,
+        ...hostGlobalsIfPresent(['Headers', 'FormData', 'Request', 'Response', 'structuredClone']),
+        performance,
 
         // JSON
         JSON,
@@ -206,10 +230,14 @@ export function executePluginCode(
         undefined,
         NaN,
         Infinity,
-    });
+    };
+    const sandboxGlobals = createProtectedGlobal(globals, ['global']);
 
     try {
         const context = vm.createContext(sandboxGlobals);
+        // context 自带的 globalThis 已指向沙箱全局；Node 风格的 `global` 指向同一对象。
+        // 必须在 context 创建后再加：预先放一个占位键会遮住 context 自带的 globalThis
+        globals.global = vm.runInContext('globalThis', context);
 
         // 编译并执行插件代码
         const script = new vm.Script(code, {
