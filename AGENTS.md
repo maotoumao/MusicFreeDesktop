@@ -1,0 +1,60 @@
+# MusicFree 桌面端开发规则
+
+本文件是 AI 代理（Claude Code、Codex、Copilot 等）与维护者共用的唯一规则源。`CLAUDE.md` 只指向这里，`.github/prompts/`、`CONTRIBUTING.md` 不另写规则。
+
+## 项目背景
+
+- **插件化音乐播放器**的桌面端：Electron + React 19 + TypeScript，electron-forge + webpack 打包，包管理用 **pnpm**。播放器不含音源，音源 / 歌词 / 榜单由插件（JS 模块）提供。
+- 三个窗口：主窗口、桌面歌词、迷你模式（`src/renderer/{mainWindow,lyricWindow,minimodeWindow}`）。preload 入口两个：`src/preload/main.ts`（主窗口）、`src/preload/auxiliary.ts`（另两个窗口）。
+- Win7 版单独构建：CI 用同目录的 `X.win7.ts` 覆盖 `X.ts` 后再打包。改有 `.win7.ts` 孪生文件的模块时，两个文件一起看。
+
+## 工作方式
+
+- **先问再做**的只有这些：改插件协议、IPC 通道 / contextBridge key、数据库表结构、持久化格式与配置 key，新增依赖，调整模块划分。其余直接做，做完说明改了什么。
+- **只做需求要的**：不顺手重构、改名、搬文件、修相邻问题。reviewer 的建议超出需求范围时，记录下来交给用户，不自行落实。工作区里与本任务无关的改动视为别人的，不碰。
+- **修复只做主路径**，接受的体验损失写进提交说明。只有「崩溃、丢数据、改错文件、数据卡在异常状态」算 blocker；界面暂时陈旧、罕见并发 / 时序问题不算。兼容 / 迁移类修复里，单条数据失败就跳过，不为它加重试和回滚。审查最多 2～3 轮，还收不住就停下来，评估是不是设计太重。
+- **交付前**跑 `npx tsc --noEmit` 和 `pnpm lint`，0 error 再提审或提交（格式由提交钩子的 prettier 处理）。改了 `scripts/release/` 再跑 `node --test 'scripts/release/test/*.test.mjs'`。`src/` 没有自动化测试，没有实际运行验证过的改动要在交付说明里写明。
+
+## 架构
+
+- **进程分层**：`src/main`（主进程）、`src/preload`、`src/renderer`，之间只走 IPC。渲染进程不开 `nodeIntegration`，主进程能力一律经 preload 的 `contextBridge` 暴露。
+- **`src/infra/<mod>/`** 是跨进程的基础模块，内部按进程分层：`main` · `preload` · `renderer` · `common`。
+    - 一层只有一个文件就叫 `main.ts` / `preload.ts` / `renderer.ts`；有多个文件就建同名目录（先例 `pluginManager/main/`、`pluginManager/renderer/`、`themepack/preload/`）。模块根目录不平铺别的文件。
+    - `common/` 只放跨进程共享的契约：IPC 通道与 contextBridge key（`common/constant.ts`）、两个以上进程都用的纯函数（先例 `shortCut/common/accelerator.ts`）。只有一个进程用的代码放该进程的目录。
+    - 模块之间的依赖经 `setup()` 注入，装配在 `src/main/index.ts` 的 `bootstrapInfra` 和 `src/renderer/bootstrap/`。对外类型放 `src/types/infra/<mod>/`（别名 `@appTypes/*`）。
+- **`src/main/core/`**：主进程的应用级功能（窗口、托盘、深链、代理）。单文件直接放，多文件的功能建目录（先例 `appTray/`、`polyfills/`）。
+- **`src/renderer/bootstrap/`**：各窗口的启动装配，以及应用级设置到界面的绑定。这类绑定不塞进不相关的 infra 模块，也不放 `mainWindow/core`。
+- **`src/renderer/mainWindow/core/`**：主窗口的业务逻辑（`trackPlayer/`、`commandHandlers.ts` 等）。
+- **界面**：`mainWindow/components/ui`（通用组件）、`components/business`（带业务的组件）、`components/layout`、`pages/<Name>Page/`（页面私有的 `components/`、`hooks/`、`store.ts` 放页面目录里）。多个窗口共用的渲染层代码放 `src/renderer/common/`。
+- **`src/common/`**：跨进程共享的纯函数与常量。
+- 状态管理用 Jotai。跨目录引用走别名（`@infra/*`、`@main/*`、`@renderer/*`、`@common/*`、`@appTypes/*`）。
+
+## 代码组织
+
+- **兼容与迁移独立成模块**：每项旧版兼容或一次性迁移放进自己的 `legacy*` 文件，位置按上面的规则落在所属模块、所属进程的目录里；业务主类（如 `PlaylistManager`）里最多留一行调用（先例 `mainWindow/core/legacyMigration.ts`，由 `bootstrap/postBootstrap.ts` 调用）。一次性迁移用完成标记兜住，不留常驻的双轨逻辑。
+- **单文件 ≤ 600 行**（eslint `max-lines` 强制）。已超过的旧文件在 `eslint.config.mjs` 的豁免名单里，名单只减不增，改它们时净增量压到一两行调用，不顺手拆。
+- 小模块先归一个文件，别拆成 enums / types / index 碎文件；出现独立接缝或接近 600 行时再拆成目录。
+
+## 插件
+
+- 插件必须是**标准 CommonJS** 模块（`module.exports`），在 `vm` 沙箱里运行，`require` 只放行白名单模块。不为非标准写法开口子。
+- 兼容旧插件：能运行时回退就不扫插件源码；兼容分支集中在 `infra/pluginManager/main/` 的 `pluginSandbox.ts` / `pluginPolyfill.ts`，主流程不感知。
+- 插件协议字段是对外契约，不改名、不改含义。IPC 通道名、数据库字段、配置 key 同样不随手改名。
+
+## 样式与文案
+
+- 写样式前先读 `.agents/skills/css-naming/SKILL.md`：全局 SCSS + BEM，不用 CSS Modules；颜色、间距、圆角用 `src/renderer/bootstrap/global.scss` 里的 CSS 变量，不硬编码。
+- 动文案前先读 `.agents/skills/i18n-key-design/SKILL.md`。文案在 `res/lang/{zh-CN,zh-TW,en-US}.json`，三语同步改。
+- 文案要简略，弹窗正文一两句说清后果，不罗列实现细节。
+
+## Changelog
+
+根目录 `CHANGELOG.md`，Keep a Changelog + 语义化版本，每个版本先中文小节、后英文小节，两边条目一一对应。
+
+- **记什么**：① 用户能感知的变更（新功能、行为变化、Bug 修复、破坏性变更）；② 关键技术变更（架构迭代、打包 / 构建链路切换、核心依赖大版本迁移等影响后续维护的），写进「变更 / Changed」。日常重构、小的依赖升级不记。
+- **不重复**：同一个未发布周期里，后一次提交改动了前一次已记录的内容（再调整、修复刚引入的问题、改回），就改写原条目、只描述最终结果，不追加新条目；修复未发布改动自己引入的问题不单独记。
+- **写到哪**：未发布的条目写在顶部的 Unreleased 段，跟对应改动放在同一个提交；已发布的版本节只读。条目从用户角度写效果，不写实现细节。
+
+## 提交
+
+提交信息用 Conventional Commits（`<type>(<scope>): <description>`），类型表见 `CONTRIBUTING.md`。
