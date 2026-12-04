@@ -10,6 +10,44 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ---
 
+## Unreleased
+
+### 新增
+
+- 安装本地插件和添加扫描文件夹支持多选，也可以一次拖入多个插件文件，安装结果汇总在一条提示中。
+- 下载页「已完成」支持按列排序；歌单（每个歌单分别）和「已完成」会记住排序方式，「#」列可以倒序。
+- 设置 → 常规新增「减少视觉特效」，关闭背景模糊（毛玻璃）以降低 GPU 负载。
+
+### 修复
+
+- 修复部分为旧版编写的插件无法加载或运行出错的问题。
+- 修复从 0.x 升级后插件的排序和用户变量丢失的问题。
+- 修复更新插件或覆盖安装同一插件后，插件的排序、用户变量和保存的数据丢失的问题。
+- 修复代理主机一栏填写完整网址（旧版写法）时代理不生效的问题；代理设置无效时改为直连，不再启动出错。
+- 修复切换音质时插件拿不到音源就切换失败的问题：已下载的文件比正在播放的音质更高时，改为播放该文件并显示其实际音质。
+- 修复从旧版迁移的歌单把最早加入的歌曲排在前面的问题；已在 1.0.0 迁移过、且能确认没有调整过顺序的歌单，会在启动时自动修正一次。
+- 修复读取旧版数据失败时迁移仍被标记为已完成、之后无法再迁移的问题；现在会在下次启动时重试。
+- 修复主题相关的问题：浅色主题下列表底部提示和空状态文字看不清；旧版主题包的配色不生效（现在会生效，并在主题页标上「旧版主题」，Win7 版除外）；只改了样式文件的主题重启后仍显示旧样式；动态背景主题卡顿、GPU 占用高（现在会自动关闭毛玻璃效果，[#465](https://github.com/maotoumao/MusicFreeDesktop/issues/465)）；快速切换主题时残留上一个主题的动态背景，以及动态背景文件缺失时启动白屏。
+
+### Added
+
+- Installing local plugins and adding scan folders now support multiple selection, and several plugin files can be dropped at once, with the results summarized in one message.
+- The Completed tab on the Downloads page can be sorted by column; playlists (each on its own) and the Completed tab remember their sort, and the # column can be reversed.
+- Add "Reduce visual effects" under Settings → General, which turns off background blur (frosted glass) to reduce GPU load.
+
+### Fixed
+
+- Fix some plugins written for older versions failing to load or run.
+- Fix plugin order and user variables being lost after upgrading from 0.x.
+- Fix a plugin's order, user variables and saved data being lost after updating it or installing over it.
+- Fix the proxy not working when the host field contains a full URL (as older versions allowed); invalid proxy settings now fall back to a direct connection instead of causing an error at startup.
+- Fix switching quality failing when the plugin returns no source; if a downloaded copy has a higher quality than what is playing, it is played instead and its actual quality is shown.
+- Fix playlists migrated from older versions listing the earliest-added songs first; playlists already migrated in 1.0.0 are corrected once at startup when their order can be confirmed as untouched.
+- Fix migration being marked as done when the old data could not be read, so it was never retried; it now retries at the next startup.
+- Fix several theme issues: list footer hints and empty-state text being hard to read on light themes; colors from older theme packs not applying (they now apply and are marked "Legacy" on the theme page, except on the Win7 build); a theme still showing old styles after restart when only its stylesheet changed; stutter and high GPU usage with animated-background themes (frosted-glass effects are now turned off for them, [#465](https://github.com/maotoumao/MusicFreeDesktop/issues/465)); and the previous theme's animated background staying after switching themes quickly, or a blank window at startup when an animated background file is missing.
+
+---
+
 ## 1.0.0 - 2026-12-02
 
 ### 新增
