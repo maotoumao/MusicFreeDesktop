@@ -125,6 +125,20 @@ refactor(database): migrate to new query builder
 |   `perf`   | 性能优化 Performance                    |
 |  `chore`   | 构建/工具 Build/tooling                 |
 
+### 更新日志 | Changelog
+
+用户可见的变更（新增、变更、修复、移除、破坏性变更），以及关键的技术操作（架构迭代、构建 / 打包链路切换、核心依赖大版本迁移等），需要写进 [CHANGELOG.md](./CHANGELOG.md) 顶部的 `## Unreleased` 小节，中英双语。日常重构、测试、小的依赖升级不记。
+
+- 条目和对应的改动放在同一个提交里，从用户角度写效果，不写实现细节
+- 同一个未发布周期里，后面的提交改动了前面已记录的内容（再调整、修复刚引入的问题、改回），直接改写原条目、只描述最终结果，不追加新条目
+- 修复尚未发布的改动引入的问题，不单独记
+
+> User-visible changes (added, changed, fixed, removed, breaking) and key technical operations (architecture overhauls, build or packaging pipeline switches, major-version migrations of core dependencies) go into the `## Unreleased` section at the top of [CHANGELOG.md](./CHANGELOG.md), in both Chinese and English. Routine refactors, tests and minor dependency bumps are not recorded.
+>
+> - Put the entry in the same commit as the change, and describe the effect for users rather than the implementation
+> - Within one unreleased cycle, if a later commit changes something already recorded (a further tweak, a fix for a problem it just introduced, a revert), rewrite the existing entry to describe only the final result instead of adding a new one
+> - Fixes for problems introduced by unreleased changes are not recorded separately
+
 ---
 
 ## 🏗️ 项目架构 | Project Architecture
