@@ -16,6 +16,8 @@ const OFFSET_PERSIST_DELAY = 500;
 class LyricManager {
     private parser: LyricParser | null = null;
     private currentMusicKey: string | null = null;
+    /** 取词请求序号；同一首歌重新取词（如关联歌词后刷新）时，只让最新一次请求写入结果 */
+    private fetchSeq = 0;
     /** 当前歌曲的 platform + musicId，用于写入 mediaMeta */
     private currentPlatform: string | null = null;
     private currentMusicId: string | null = null;
@@ -27,6 +29,7 @@ class LyricManager {
     /** 获取并解析歌词 */
     async fetchLyric(musicItem: IMusic.IMusicItem): Promise<void> {
         const key = compositeKey(musicItem.platform, musicItem.id);
+        const seq = ++this.fetchSeq;
         // 换歌时先清掉上一首的歌词，新歌词取回前不再按新歌进度显示旧内容
         if (this.currentMusicKey !== key) {
             this.parser = null;
@@ -44,8 +47,8 @@ class LyricManager {
         try {
             const lyricSource = await pluginManager.adapters.getLyric(musicItem);
 
-            // 切歌了，丢弃旧结果
-            if (this.currentMusicKey !== key) return;
+            // 切歌或已有更新的取词请求，丢弃旧结果
+            if (seq !== this.fetchSeq || this.currentMusicKey !== key) return;
 
             if (!lyricSource?.rawLrc && !lyricSource?.lrc) {
                 this.parser = null;
@@ -65,7 +68,7 @@ class LyricManager {
                 currentLrc: this.parser.getPosition(currentTime + this.userOffset) ?? undefined,
             });
         } catch {
-            if (this.currentMusicKey === key) {
+            if (seq === this.fetchSeq && this.currentMusicKey === key) {
                 this.parser = null;
                 store.set(currentLyricAtom, null);
             }
