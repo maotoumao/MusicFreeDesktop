@@ -32,6 +32,31 @@ type CallPluginMethodFn = (params: {
 }) => Promise<any>;
 
 /**
+ * 插件 getLyric 的宿主超时（与移动端一致取 10 秒）。
+ * 插件是第三方代码，返回的 Promise 可能永不结算；超时按「插件没给词」继续后续步骤，
+ * 否则其后的取词步骤（本曲插件、lrcUrl 等）永远轮不到。超时不会中止插件自身的执行
+ */
+export const PLUGIN_LYRIC_TIMEOUT_MS = 10_000;
+
+/** 调插件 getLyric，超时即 reject */
+function callPluginGetLyric(
+    callPluginMethod: CallPluginMethodFn,
+    musicItem: IMusic.IMusicItem,
+): Promise<any> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+            () => reject(new Error('[getLyric] plugin timeout')),
+            PLUGIN_LYRIC_TIMEOUT_MS,
+        );
+    });
+    return Promise.race([
+        callPluginMethod({ platform: musicItem.platform, method: 'getLyric', args: [musicItem] }),
+        timeout,
+    ]).finally(() => clearTimeout(timer));
+}
+
+/**
  * 安全地检查路径是否存在且是文件。
  */
 function isFile(filePath: string): boolean {
@@ -91,11 +116,10 @@ export async function getLyricAdapter(
         //     自引用保护：关联歌曲不能是自己（避免死循环）
         if (associated.musicItem && !isSameMedia(associated.musicItem, musicItem)) {
             try {
-                const linkedSource = await callPluginMethod({
-                    platform: associated.musicItem.platform,
-                    method: 'getLyric',
-                    args: [associated.musicItem],
-                });
+                const linkedSource = await callPluginGetLyric(
+                    callPluginMethod,
+                    associated.musicItem,
+                );
 
                 if (linkedSource?.rawLrc || linkedSource?.translation) {
                     const linkedRawLrc = linkedSource.rawLrc ?? linkedSource.translation;
@@ -118,7 +142,7 @@ export async function getLyricAdapter(
                     };
                 }
             } catch {
-                // 关联歌词插件调用失败，继续后续步骤
+                // 关联歌词插件调用失败或超时，继续后续步骤
             }
         }
     }
@@ -134,7 +158,11 @@ export async function getLyricAdapter(
     // 播放队列等处传入的多是只含展示字段的精简条目，同名歌词文件和插件 getLyric 可能依赖其余字段
     // （如 localPath），用 DB 中的完整数据补全，调用方传入的字段优先
     const raw = musicItemProvider.getRawMusicItem(musicItem.platform, String(musicItem.id));
-    if (raw) musicItem = { ...raw, ...musicItem };
+    if (raw) {
+        musicItem = { ...raw, ...musicItem };
+        // 精简条目不带 lrc 时，用完整数据里的歌词链接作 Step 4 兜底（同样调用方字段优先）
+        lrcUrl = musicItem.lrc;
+    }
 
     // ─── Step 2: 读取本地同名 .lrc 文件 ───
     const localPath = getLocalPath(musicItem, mediaMeta);
@@ -167,11 +195,7 @@ export async function getLyricAdapter(
 
     // ─── Step 3: 调用插件 getLyric ───
     try {
-        const lrcSource = await callPluginMethod({
-            platform: musicItem.platform,
-            method: 'getLyric',
-            args: [musicItem],
-        });
+        const lrcSource = await callPluginGetLyric(callPluginMethod, musicItem);
 
         rawLrc = lrcSource?.rawLrc;
         lrcUrl = lrcSource?.lrc || lrcUrl;
@@ -190,7 +214,7 @@ export async function getLyricAdapter(
             };
         }
     } catch {
-        // 插件获取歌词失败，继续下一步
+        // 插件获取歌词失败或超时，继续下一步
     }
 
     // ─── Step 4: 通过 lrcUrl 远程获取 ───
