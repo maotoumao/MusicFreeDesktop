@@ -186,7 +186,7 @@ pnpm run dev
 
 ## 🤝 参与贡献
 
-本项目目前不接受 Pull Request，欢迎通过 Issue 反馈问题和建议。参与方式请阅读 [贡献指南](./CONTRIBUTING.md)。
+只有仓库协作者可以创建 Pull Request。欢迎通过 Issue 反馈问题和建议。参与方式请阅读 [贡献指南](./CONTRIBUTING.md)。
 
 ---
 

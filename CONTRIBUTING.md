@@ -29,7 +29,7 @@ Thank you for your interest in MusicFree! Please read the notes below before get
 
 ## 🤝 参与方式 | How to Participate
 
-**本项目目前不接受 Pull Request。** 为了保持整体设计和代码风格的一致，代码改动都由维护者完成，收到的 PR 会被关闭，还请见谅。
+**只有仓库协作者可以创建 Pull Request。** 外部贡献请通过 Issue 提交。
 
 这并不意味着你的想法不重要，非常欢迎通过以下方式参与：
 
@@ -38,7 +38,7 @@ Thank you for your interest in MusicFree! Please read the notes below before get
 - **交流讨论**：前往 [Discussions](https://github.com/maotoumao/MusicFreeDesktop/discussions) 提问或分享使用经验
 - **分享思路**：如果你已经在自己的 fork 里实现了某个改动，欢迎在 Issue 里描述思路并附上链接，维护者可能会参考它来实现
 
-> **Pull requests are not accepted at the moment.** To keep the overall design and code style consistent, all code changes are made by the maintainer, and pull requests will be closed — thank you for understanding.
+> **Only repository collaborators can open pull requests.** Please submit external contributions through GitHub issues.
 >
 > Your ideas still matter, and you are very welcome to take part by:
 >

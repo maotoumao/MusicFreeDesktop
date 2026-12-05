@@ -184,7 +184,7 @@ pnpm run dev
 
 ## 🤝 Contributing
 
-Pull requests are not accepted at the moment, but bug reports and suggestions via issues are very welcome. See the [Contributing Guide](./CONTRIBUTING.md) for how to take part.
+Only repository collaborators can open pull requests. Bug reports and suggestions are welcome via GitHub issues. See the [Contributing Guide](./CONTRIBUTING.md) for how to take part.
 
 ---
 

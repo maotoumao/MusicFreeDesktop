@@ -1,5 +1,6 @@
 name: Mark and close stale issues
 
+# 与 MusicFree（手机版）仓库的同名工作流保持一致。
 on:
     schedule:
         # 每天 01:30 UTC 运行一次 | Runs daily at 01:30 UTC
@@ -12,6 +13,8 @@ permissions:
 
 jobs:
     stale:
+        # 定时运行，或仓库拥有者手动运行
+        if: github.event_name == 'schedule' || (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
         runs-on: ubuntu-latest
         steps:
             - uses: actions/stale@v10
@@ -20,8 +23,8 @@ jobs:
                   days-before-stale: 60
                   days-before-close: 14
 
-                  # 已有 accepted 标签的 issue 继续豁免 | Issues already labelled `accepted` stay exempt
-                  exempt-issue-labels: 'accepted,pinned,roadmap,security'
+                  # 带这些标签的不处理 | Items with these labels stay exempt
+                  exempt-issue-labels: 'accepted,pinned,roadmap,security,later,P1'
                   exempt-pr-labels: 'pinned,security'
 
                   stale-issue-label: 'stale'
