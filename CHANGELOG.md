@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ---
 
+## Unreleased
+
+### 变更
+
+- 输入版本号后，可一键整理更新日志、更新项目版本号，并构建和发布新版本。
+- 桌面版构建达到 60 分钟时会自动停止。
+
+### Changed
+
+- Enter a version number to update the changelog and project version, then build and publish the release, all in one step.
+- Desktop builds now time out after 60 minutes.
+
+---
+
 ## 1.0.1 - 2026-12-04
 
 ### 新增

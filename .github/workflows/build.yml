@@ -1,14 +1,19 @@
-name: Build
+name: Build Desktop
+run-name: 构建桌面版 · ${{ github.ref_name }}
 
 # 构建全部平台安装包并上传为 Artifact（保留 30 天），不直接对外发版。
-#   - 手动触发：冒烟测试通过后手动运行 "Release" 并填 run_id。
-#   - 推 tag v*：tag 须等于 v + package.json 版本；成功后 "Release" 自动排队等审批。
-# bot 触发时只构建已在 master 上的提交：每个任务各自校验（只重跑失败任务时会复用 build-meta 的结果）。
-# 仅仓库拥有者与发版 bot（maotoumao[bot]）可执行（actor 与 triggering_actor 都须是二者之一），不设审批；审批门在 "Release" 的 github-release 环境上。
+#   - 发版：运行 "Release New Version"，它会调用本工作流构建版本提交。
+#   - 手动触发：用于冒烟测试；测过的包要原样发布时，手动运行 "Publish Release" 并填本次的 run_id。
+# 只有仓库拥有者能执行（actor 与 triggering_actor 都须是拥有者），不设审批。
+# 每个任务限时 60 分钟：曾有任务卡在 apt-get update 上跑满 6 小时。
 # 分发流程与契约见 scripts/release/DISTRIBUTION.md。
 on:
-    push:
-        tags: ['v*']
+    workflow_call:
+        inputs:
+            ref:
+                description: '要构建的提交'
+                required: true
+                type: string
     workflow_dispatch:
 
 permissions:
@@ -16,47 +21,18 @@ permissions:
 
 jobs:
     build-meta:
-        # 其余构建任务都依赖本任务，非拥有者 / bot 触发时整次构建跳过
-        if: (github.actor == github.repository_owner || github.actor == 'maotoumao[bot]') && (github.triggering_actor == github.repository_owner || github.triggering_actor == 'maotoumao[bot]')
+        # 其余构建任务都依赖本任务，非拥有者触发时整次构建跳过
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: ubuntu-latest
+        timeout-minutes: 60
         steps:
-            # bot 触发时只构建已在默认分支上的提交（走过 PR 的代码）；放在拉代码、取签名密钥之前
-            - name: Verify bot build source
-              if: github.actor == 'maotoumao[bot]' || github.triggering_actor == 'maotoumao[bot]'
-              shell: bash
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-              run: |
-                  set -euo pipefail
-                  # 比较「本提交...默认分支」：ahead / identical 表示本提交已在默认分支上
-                  status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${DEFAULT_BRANCH}" --jq '.status')
-                  if [ "$status" != ahead ] && [ "$status" != identical ]; then
-                    echo "::error::maotoumao[bot] can only build commits already on ${DEFAULT_BRANCH} (${GITHUB_SHA} is ${status} relative to it)."
-                    exit 1
-                  fi
-
             - uses: actions/checkout@v5
+              with:
+                  # 被 Release New Version 调用时构建它合入 master 的版本提交
+                  ref: ${{ inputs.ref || github.sha }}
             - uses: actions/setup-node@v5
               with:
                   node-version: 22
-            - name: Verify tag matches package.json version
-              if: github.event_name == 'push'
-              env:
-                  TAG: ${{ github.ref_name }}
-                  TAG_PATTERN: '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$'
-              run: |
-                  set -euo pipefail
-                  # 与 Release / Sync R2 / build-latest-manifest.mjs 同一口径：严格 semver，不收构建元数据（+）
-                  if [[ ! "$TAG" =~ $TAG_PATTERN ]]; then
-                    echo "::error::Tag must look like v1.2.3 or v1.2.3-beta.1, got: ${TAG}"
-                    exit 1
-                  fi
-                  pkg_version=$(node -p "require('./package.json').version")
-                  if [ "${TAG}" != "v${pkg_version}" ]; then
-                    echo "::error::Tag '${TAG}' must be 'v' + package.json version ('v${pkg_version}')."
-                    exit 1
-                  fi
             - name: Release script tests
               run: node --test 'scripts/release/test/*.test.mjs'
             - name: Generate build metadata
@@ -64,7 +40,7 @@ jobs:
                   set -euo pipefail
                   # 用 jq 生成，分支名里的引号等字符不会把 JSON 写坏
                   jq -n --arg branch "$GITHUB_REF_NAME" --arg version "$(node -p "require('./package.json').version")" \
-                    --arg commit "$GITHUB_SHA" '{branch: $branch, version: $version, commit: $commit}' > build-meta.json
+                    --arg commit "$(git rev-parse HEAD)" '{branch: $branch, version: $version, commit: $commit}' > build-meta.json
                   cat build-meta.json
             - uses: actions/upload-artifact@v6
               with:
@@ -75,26 +51,14 @@ jobs:
     build-windows:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: (github.actor == github.repository_owner || github.actor == 'maotoumao[bot]') && (github.triggering_actor == github.repository_owner || github.triggering_actor == 'maotoumao[bot]')
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: windows-latest
+        timeout-minutes: 60
         steps:
-            # bot 触发时只构建已在默认分支上的提交（走过 PR 的代码）；放在拉代码、取签名密钥之前
-            - name: Verify bot build source
-              if: github.actor == 'maotoumao[bot]' || github.triggering_actor == 'maotoumao[bot]'
-              shell: bash
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-              run: |
-                  set -euo pipefail
-                  # 比较「本提交...默认分支」：ahead / identical 表示本提交已在默认分支上
-                  status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${DEFAULT_BRANCH}" --jq '.status')
-                  if [ "$status" != ahead ] && [ "$status" != identical ]; then
-                    echo "::error::maotoumao[bot] can only build commits already on ${DEFAULT_BRANCH} (${GITHUB_SHA} is ${status} relative to it)."
-                    exit 1
-                  fi
-
             - uses: actions/checkout@v5
+              with:
+                  # 被 Release New Version 调用时构建它合入 master 的版本提交
+                  ref: ${{ inputs.ref || github.sha }}
             - uses: pnpm/action-setup@v5
               with:
                   version: 9
@@ -138,26 +102,14 @@ jobs:
     build-windows-legacy:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: (github.actor == github.repository_owner || github.actor == 'maotoumao[bot]') && (github.triggering_actor == github.repository_owner || github.triggering_actor == 'maotoumao[bot]')
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: windows-latest
+        timeout-minutes: 60
         steps:
-            # bot 触发时只构建已在默认分支上的提交（走过 PR 的代码）；放在拉代码、取签名密钥之前
-            - name: Verify bot build source
-              if: github.actor == 'maotoumao[bot]' || github.triggering_actor == 'maotoumao[bot]'
-              shell: bash
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-              run: |
-                  set -euo pipefail
-                  # 比较「本提交...默认分支」：ahead / identical 表示本提交已在默认分支上
-                  status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${DEFAULT_BRANCH}" --jq '.status')
-                  if [ "$status" != ahead ] && [ "$status" != identical ]; then
-                    echo "::error::maotoumao[bot] can only build commits already on ${DEFAULT_BRANCH} (${GITHUB_SHA} is ${status} relative to it)."
-                    exit 1
-                  fi
-
             - uses: actions/checkout@v5
+              with:
+                  # 被 Release New Version 调用时构建它合入 master 的版本提交
+                  ref: ${{ inputs.ref || github.sha }}
             - uses: pnpm/action-setup@v5
               with:
                   version: 9
@@ -213,26 +165,14 @@ jobs:
     build-macos-x64:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: (github.actor == github.repository_owner || github.actor == 'maotoumao[bot]') && (github.triggering_actor == github.repository_owner || github.triggering_actor == 'maotoumao[bot]')
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: macos-15-intel
+        timeout-minutes: 60
         steps:
-            # bot 触发时只构建已在默认分支上的提交（走过 PR 的代码）；放在拉代码、取签名密钥之前
-            - name: Verify bot build source
-              if: github.actor == 'maotoumao[bot]' || github.triggering_actor == 'maotoumao[bot]'
-              shell: bash
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-              run: |
-                  set -euo pipefail
-                  # 比较「本提交...默认分支」：ahead / identical 表示本提交已在默认分支上
-                  status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${DEFAULT_BRANCH}" --jq '.status')
-                  if [ "$status" != ahead ] && [ "$status" != identical ]; then
-                    echo "::error::maotoumao[bot] can only build commits already on ${DEFAULT_BRANCH} (${GITHUB_SHA} is ${status} relative to it)."
-                    exit 1
-                  fi
-
             - uses: actions/checkout@v5
+              with:
+                  # 被 Release New Version 调用时构建它合入 master 的版本提交
+                  ref: ${{ inputs.ref || github.sha }}
             - uses: pnpm/action-setup@v5
               with:
                   version: 9
@@ -260,26 +200,14 @@ jobs:
     build-macos-arm64:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: (github.actor == github.repository_owner || github.actor == 'maotoumao[bot]') && (github.triggering_actor == github.repository_owner || github.triggering_actor == 'maotoumao[bot]')
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: macos-latest
+        timeout-minutes: 60
         steps:
-            # bot 触发时只构建已在默认分支上的提交（走过 PR 的代码）；放在拉代码、取签名密钥之前
-            - name: Verify bot build source
-              if: github.actor == 'maotoumao[bot]' || github.triggering_actor == 'maotoumao[bot]'
-              shell: bash
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-              run: |
-                  set -euo pipefail
-                  # 比较「本提交...默认分支」：ahead / identical 表示本提交已在默认分支上
-                  status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${DEFAULT_BRANCH}" --jq '.status')
-                  if [ "$status" != ahead ] && [ "$status" != identical ]; then
-                    echo "::error::maotoumao[bot] can only build commits already on ${DEFAULT_BRANCH} (${GITHUB_SHA} is ${status} relative to it)."
-                    exit 1
-                  fi
-
             - uses: actions/checkout@v5
+              with:
+                  # 被 Release New Version 调用时构建它合入 master 的版本提交
+                  ref: ${{ inputs.ref || github.sha }}
             - uses: pnpm/action-setup@v5
               with:
                   version: 9
@@ -307,28 +235,16 @@ jobs:
     build-linux:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: (github.actor == github.repository_owner || github.actor == 'maotoumao[bot]') && (github.triggering_actor == github.repository_owner || github.triggering_actor == 'maotoumao[bot]')
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         # ubuntu-latest 已是 26.04，自带 rpm 6；electron-installer-redhat 生成的 spec 在 rpm 4.20+ 上找不到待打包文件
         # （electron-userland/electron-installer-redhat#343），固定 24.04 与 arm64 任务一致
         runs-on: ubuntu-24.04
+        timeout-minutes: 60
         steps:
-            # bot 触发时只构建已在默认分支上的提交（走过 PR 的代码）；放在拉代码、取签名密钥之前
-            - name: Verify bot build source
-              if: github.actor == 'maotoumao[bot]' || github.triggering_actor == 'maotoumao[bot]'
-              shell: bash
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-              run: |
-                  set -euo pipefail
-                  # 比较「本提交...默认分支」：ahead / identical 表示本提交已在默认分支上
-                  status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${DEFAULT_BRANCH}" --jq '.status')
-                  if [ "$status" != ahead ] && [ "$status" != identical ]; then
-                    echo "::error::maotoumao[bot] can only build commits already on ${DEFAULT_BRANCH} (${GITHUB_SHA} is ${status} relative to it)."
-                    exit 1
-                  fi
-
             - uses: actions/checkout@v5
+              with:
+                  # 被 Release New Version 调用时构建它合入 master 的版本提交
+                  ref: ${{ inputs.ref || github.sha }}
             - name: Install system dependencies
               run: sudo apt-get update && sudo apt-get install -y rpm
             - uses: pnpm/action-setup@v5
@@ -372,26 +288,14 @@ jobs:
     build-linux-arm64:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: (github.actor == github.repository_owner || github.actor == 'maotoumao[bot]') && (github.triggering_actor == github.repository_owner || github.triggering_actor == 'maotoumao[bot]')
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         runs-on: ubuntu-24.04-arm
+        timeout-minutes: 60
         steps:
-            # bot 触发时只构建已在默认分支上的提交（走过 PR 的代码）；放在拉代码、取签名密钥之前
-            - name: Verify bot build source
-              if: github.actor == 'maotoumao[bot]' || github.triggering_actor == 'maotoumao[bot]'
-              shell: bash
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-              run: |
-                  set -euo pipefail
-                  # 比较「本提交...默认分支」：ahead / identical 表示本提交已在默认分支上
-                  status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${DEFAULT_BRANCH}" --jq '.status')
-                  if [ "$status" != ahead ] && [ "$status" != identical ]; then
-                    echo "::error::maotoumao[bot] can only build commits already on ${DEFAULT_BRANCH} (${GITHUB_SHA} is ${status} relative to it)."
-                    exit 1
-                  fi
-
             - uses: actions/checkout@v5
+              with:
+                  # 被 Release New Version 调用时构建它合入 master 的版本提交
+                  ref: ${{ inputs.ref || github.sha }}
             - name: Install system dependencies
               run: sudo apt-get update && sudo apt-get install -y rpm
             - uses: pnpm/action-setup@v5
