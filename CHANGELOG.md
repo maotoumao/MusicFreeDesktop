@@ -12,25 +12,16 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## Unreleased
 
-### 变更
-
-- 输入版本号后，可一键整理更新日志、更新项目版本号，并构建和发布新版本。
-- 桌面版构建达到 60 分钟时会自动停止。
-
-### Changed
-
-- Enter a version number to update the changelog and project version, then build and publish the release, all in one step.
-- Desktop builds now time out after 60 minutes.
-
----
-
-## 1.0.1 - 2026-12-04
-
 ### 新增
 
 - 安装本地插件和添加扫描文件夹支持多选，也可以一次拖入多个插件文件，安装结果汇总在一条提示中。
 - 下载页「已完成」支持按列排序；歌单（每个歌单分别）和「已完成」会记住排序方式，「#」列可以倒序。
 - 设置 → 常规新增「减少视觉特效」，关闭背景模糊（毛玻璃）以降低 GPU 负载。
+
+### 变更
+
+- 输入版本号后，可一键整理更新日志、更新项目版本号，并构建和发布新版本。
+- 桌面版构建达到 60 分钟时会自动停止。
 
 ### 修复
 
@@ -48,6 +39,11 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Installing local plugins and adding scan folders now support multiple selection, and several plugin files can be dropped at once, with the results summarized in one message.
 - The Completed tab on the Downloads page can be sorted by column; playlists (each on its own) and the Completed tab remember their sort, and the # column can be reversed.
 - Add "Reduce visual effects" under Settings → General, which turns off background blur (frosted glass) to reduce GPU load.
+
+### Changed
+
+- Enter a version number to update the changelog and project version, then build and publish the release, all in one step.
+- Desktop builds now time out after 60 minutes.
 
 ### Fixed
 
