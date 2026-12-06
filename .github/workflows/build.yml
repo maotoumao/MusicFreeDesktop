@@ -120,8 +120,10 @@ jobs:
             # 先改版本再一次性安装：在已装好的依赖上 pnpm add 会沿用之前跳过的可选包，
             # pump 在 Windows 上被当作 macOS 专用依赖跳过后，Electron 22 的安装脚本会找不到它
             # better-sqlite3 13 起基于 Node-API 10 且要求 Node 22，Electron 22 (Node 16) 继续用 12.x
-            - name: Use Electron 22 and better-sqlite3 12
-              run: npm pkg set 'devDependencies.electron=^22.3.27' 'dependencies.better-sqlite3=12.11.1'
+            # cheerio 1.0.0 起依赖 undici（6 / 7），加载时就读 Node 18+ 才有的全局 ReadableStream，Electron 22 (Node 16) 里
+            # 插件 require('cheerio') 会抛 ReferenceError；1.0.0-rc.12 不依赖 undici，也是桌面 0.0.8 锁定的版本
+            - name: Use Electron 22, better-sqlite3 12 and cheerio 1.0.0-rc.12
+              run: npm pkg set 'devDependencies.electron=^22.3.27' 'dependencies.better-sqlite3=12.11.1' 'dependencies.cheerio=1.0.0-rc.12'
             - run: pnpm install --no-frozen-lockfile
             - name: Read version
               run: |
@@ -229,6 +231,56 @@ jobs:
               with:
                   name: MusicFree-${{ env.VERSION }}-darwin-arm64
                   path: ./out/make/MusicFree-${{ env.VERSION }}-darwin-arm64.dmg
+                  retention-days: 30
+                  if-no-files-found: error
+
+    # macOS 10.13～12 用的旧版：Electron 45 要求 macOS 13+，这里沿用 Windows 旧版的 Electron 22（x64 最低 10.13）。
+    # 只出 x64：停在 13 以下的都是 Intel 机型；Apple 芯片机型都能升级到 13+，也能经 Rosetta 运行本包。
+    build-macos-x64-legacy:
+        needs: build-meta
+        # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+        runs-on: macos-15-intel
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  # 被 Release New Version 调用时构建它合入 master 的版本提交
+                  ref: ${{ inputs.ref || github.sha }}
+            - uses: pnpm/action-setup@v5
+              with:
+                  version: 9
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 22
+                  cache: pnpm
+            - name: Fix node-gyp for Python 3.12+
+              run: pip install setuptools
+            # 与 build-windows-legacy 相同：先改版本再一次性安装
+            # cheerio 1.0.0 起依赖 undici（6 / 7），加载时就读 Node 18+ 才有的全局 ReadableStream，Electron 22 (Node 16) 里
+            # 插件 require('cheerio') 会抛 ReferenceError；1.0.0-rc.12 不依赖 undici，也是桌面 0.0.8 锁定的版本
+            - name: Use Electron 22, better-sqlite3 12 and cheerio 1.0.0-rc.12
+              run: npm pkg set 'devDependencies.electron=^22.3.27' 'dependencies.better-sqlite3=12.11.1' 'dependencies.cheerio=1.0.0-rc.12'
+            - run: pnpm install --no-frozen-lockfile
+            - name: Read version
+              run: |
+                  VERSION=$(node -p "require('./package.json').version")
+                  echo "VERSION=$VERSION" >> $GITHUB_ENV
+            # *.win7.ts 是 Electron 22 / Node 16 的兼容，与 Windows 无关，两个旧版共用
+            - name: Override legacy compatibility files
+              run: |
+                  find . -path ./node_modules -prune -o -name '*.win7.ts' -print | while read -r f; do
+                    echo "Overriding: ${f%.win7.ts}.ts"
+                    cp "$f" "${f%.win7.ts}.ts"
+                  done
+            # 不写 `--`：pnpm 会把 `--` 原样传给 forge，其后的 --arch 被当成位置参数忽略
+            - run: pnpm run make --arch=x64
+            - name: Rename DMG
+              run: mv "./out/make/dmg/x64/MusicFree-${{ env.VERSION }}-x64.dmg" "./out/make/MusicFree-${{ env.VERSION }}-darwin-x64-legacy.dmg"
+            - uses: actions/upload-artifact@v6
+              with:
+                  name: MusicFree-${{ env.VERSION }}-darwin-x64-legacy
+                  path: ./out/make/MusicFree-${{ env.VERSION }}-darwin-x64-legacy.dmg
                   retention-days: 30
                   if-no-files-found: error
 

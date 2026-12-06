@@ -39,6 +39,18 @@ A plugin-based, customizable, ad-free music player for **Windows**, **macOS**, a
 
 👉 [Feishu Cloud Drive](https://r0rvr854dd1.feishu.cn/drive/folder/IrVEfD67KlWZGkdqwjecLHFNnBb?from=from_copylink)
 
+| System              | Package                                                       |
+| ------------------- | ------------------------------------------------------------- |
+| Windows 10 / 11     | `win32-x64-setup.exe`, `win32-x64-portable.zip`               |
+| Windows 7 / 8 / 8.1 | `win32-x64-legacy-setup.exe`, `win32-x64-legacy-portable.zip` |
+| macOS 13 or later   | `darwin-arm64.dmg` (Apple silicon), `darwin-x64.dmg` (Intel)  |
+| macOS 10.13 – 12    | `darwin-x64-legacy.dmg`                                       |
+| Linux               | `.deb` / `.rpm` for `linux-amd64` or `linux-arm64`            |
+
+The `legacy` packages are built on an older Electron for compatibility; some visual effects differ slightly from the regular packages.
+
+Like the Windows 7 version, the legacy macOS version (for Intel Macs running macOS 10.13 through 12) does not write audio file tags when you download or edit songs. If you switch from the regular version (for macOS 13 or later) to the legacy version on the same Mac, your recently played history from the regular version will be cleared.
+
 ---
 
 ## 🚀 Features
