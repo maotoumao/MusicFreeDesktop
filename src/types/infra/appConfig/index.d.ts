@@ -50,12 +50,16 @@ interface _IAppConfig {
     'lyric.fontData': FontData;
     /** 字体颜色 */
     'lyric.fontColor': string;
+    /** 逐字歌词当前句未唱部分的颜色 */
+    'lyric.unplayedColor': string;
     /** 字体大小 */
     'lyric.fontSize': number;
     /** 描边颜色 */
     'lyric.strokeColor': string;
     /** 桌面歌词显示翻译（有翻译时） */
     'lyric.showTranslation': boolean;
+    /** 桌面歌词显示音译（有音译时） */
+    'lyric.showRomanization': boolean;
     /** 桌面歌词双行显示（当前句与下一句） */
     'lyric.doubleLine': boolean;
 

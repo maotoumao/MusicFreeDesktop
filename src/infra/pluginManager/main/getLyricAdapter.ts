@@ -5,7 +5,7 @@
  * 0. 检查 mediaMeta.associatedLyric——用户关联歌词优先
  * 1. 检查 musicItem.rawLrc——已有文本直接返回
  * 2. 读取本地同名 .lrc 文件（含翻译文件 -tr）
- * 3. 调用插件的 getLyric 方法
+ * 3. 调用插件的 getLyric 方法（行级 rawLrc / translation / romanization，或结构化 lines）
  * 4. 如果插件无结果但有 lrcUrl，通过 HTTP 获取
  *
  * 此适配器在主进程运行（需要 fs 访问），通过 IPC 向渲染进程暴露。
@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import axios from 'axios';
 import { isSameMedia } from '@common/mediaKey';
+import { normalizeLyricLines } from './normalizeLyricLines';
 import type { IMediaMetaProvider } from '@appTypes/infra/mediaMeta';
 import type { IMusicItemProvider } from '@appTypes/infra/playlist';
 
@@ -81,6 +82,34 @@ function getLocalPath(musicItem: IMusic.IMusicItem, mediaMeta: IMediaMetaProvide
 }
 
 /**
+ * 把插件 getLyric 的返回值整理成歌词源；没有可用内容时返回 null。
+ *
+ * - 有结构化歌词（lines 已在 normalizer 校验过）：原文取自 lines，顶层字符串原样带上，
+ *   选源与合并在解析时做
+ * - 否则走行级：仅有翻译无原文时，将翻译提升为原文
+ *
+ * @param keepEmptyRawLrc 关联歌词路径沿用的旧行为：rawLrc 是空串（而非缺失）时不提升翻译
+ */
+function toLyricSource(
+    source: ILyric.ILyricSource | null | undefined,
+    keepEmptyRawLrc = false,
+): ILyric.ILyricSource | null {
+    if (!source) return null;
+    const { rawLrc, translation, romanization, lines } = source;
+
+    if (lines?.length) {
+        return { rawLrc, translation, romanization, lines };
+    }
+    if (!rawLrc && !translation) return null;
+    if (rawLrc) return { rawLrc, translation, romanization };
+    return {
+        rawLrc: keepEmptyRawLrc ? (rawLrc ?? translation) : translation,
+        translation: undefined,
+        romanization,
+    };
+}
+
+/**
  * getLyric 适配器。
  * 按旧版 plugin-methods.ts 的 getLyric 逻辑，依次尝试多种获取方式。
  *
@@ -100,15 +129,25 @@ export async function getLyricAdapter(
     let rawLrc = musicItem.rawLrc;
     let lrcUrl = musicItem.lrc;
     let translation: string | undefined;
+    let romanization: string | undefined;
 
     // ─── Step 0: 用户关联歌词优先 ───
     const associated = mediaMeta.getAssociatedLyric(musicItem.platform, String(musicItem.id));
     if (associated) {
         // 0a: 有缓存的歌词文本，直接返回
-        if (associated.rawLrc) {
+        //     缓存里的 lines 读回时再校验一遍，无效就当没有
+        let cachedLines: ILyric.ILyricLine[] | undefined;
+        try {
+            cachedLines = normalizeLyricLines(associated.lines);
+        } catch {
+            cachedLines = undefined;
+        }
+        if (associated.rawLrc || cachedLines) {
             return {
                 rawLrc: associated.rawLrc,
                 translation: associated.translation,
+                romanization: associated.romanization,
+                lines: cachedLines,
             };
         }
 
@@ -116,30 +155,21 @@ export async function getLyricAdapter(
         //     自引用保护：关联歌曲不能是自己（避免死循环）
         if (associated.musicItem && !isSameMedia(associated.musicItem, musicItem)) {
             try {
-                const linkedSource = await callPluginGetLyric(
-                    callPluginMethod,
-                    associated.musicItem,
+                const linkedSource = toLyricSource(
+                    await callPluginGetLyric(callPluginMethod, associated.musicItem),
+                    true,
                 );
 
-                if (linkedSource?.rawLrc || linkedSource?.translation) {
-                    const linkedRawLrc = linkedSource.rawLrc ?? linkedSource.translation;
-                    const linkedTranslation = linkedSource.rawLrc
-                        ? linkedSource.translation
-                        : undefined;
-
+                if (linkedSource) {
                     // 回写缓存到 mediaMeta，下次无需再调插件
                     mediaMeta.setMeta(musicItem.platform, String(musicItem.id), {
                         associatedLyric: {
                             musicItem: associated.musicItem,
-                            rawLrc: linkedRawLrc,
-                            translation: linkedTranslation,
+                            ...linkedSource,
                         },
                     });
 
-                    return {
-                        rawLrc: linkedRawLrc,
-                        translation: linkedTranslation,
-                    };
+                    return linkedSource;
                 }
             } catch {
                 // 关联歌词插件调用失败或超时，继续后续步骤
@@ -197,22 +227,12 @@ export async function getLyricAdapter(
     try {
         const lrcSource = await callPluginGetLyric(callPluginMethod, musicItem);
 
-        rawLrc = lrcSource?.rawLrc;
+        const pluginSource = toLyricSource(lrcSource);
+        if (pluginSource) return pluginSource;
+
         lrcUrl = lrcSource?.lrc || lrcUrl;
         translation = lrcSource?.translation;
-
-        if (rawLrc || translation) {
-            // 仅有翻译无原文时，将翻译提升为原文
-            if (!rawLrc) {
-                rawLrc = translation;
-                translation = undefined;
-            }
-
-            return {
-                rawLrc,
-                translation,
-            };
-        }
+        romanization = lrcSource?.romanization;
     } catch {
         // 插件获取歌词失败或超时，继续下一步
     }
@@ -227,6 +247,7 @@ export async function getLyricAdapter(
                 rawLrc,
                 lrc: lrcUrl,
                 translation,
+                romanization,
             };
         } catch {
             // 远程获取失败

@@ -29,6 +29,47 @@ async function probe(code: string): Promise<unknown> {
     return structuredClone(await instance.probe?.());
 }
 
+describe('plugin env', () => {
+    it('exposes read-only capabilities.structuredLyric', async () => {
+        const result = await probe(`
+            const before = env.capabilities && env.capabilities.structuredLyric;
+            try { env.capabilities.structuredLyric = false; } catch (e) {}
+            try { env.capabilities = { structuredLyric: false }; } catch (e) {}
+            try { delete env.capabilities; } catch (e) {}
+            try { Object.defineProperty(env, 'capabilities', { value: {} }); } catch (e) {}
+            module.exports = {
+                platform: 'T',
+                probe: async () => [
+                    before,
+                    env.capabilities.structuredLyric,
+                    process.env.capabilities.structuredLyric,
+                    Object.keys(env).includes('capabilities'),
+                    Object.isFrozen(env.capabilities),
+                ],
+            };
+        `);
+        assert.deepEqual(result, [true, true, true, true, true]);
+    });
+
+    it('does not throw on a defensive capabilities assignment in strict mode', async () => {
+        const result = await probe(`
+            'use strict';
+            let threw = false;
+            try {
+                env.capabilities = env.capabilities || {};
+                env.capabilities = { structuredLyric: false };
+            } catch (e) {
+                threw = true;
+            }
+            module.exports = {
+                platform: 'T',
+                probe: async () => [threw, env.capabilities.structuredLyric],
+            };
+        `);
+        assert.deepEqual(result, [false, true]);
+    });
+});
+
 describe('pluginPolyfill require', () => {
     it('returns null with a warning for modules outside the whitelist', async () => {
         const warn = mock.method(console, 'warn', () => {});

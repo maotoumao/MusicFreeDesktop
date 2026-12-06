@@ -51,7 +51,43 @@
         }
     }
 
-    &__translation {
+    // 逐字片段（当前句有逐字时间时才会出现）
+    // 底层文字是未唱状态：设置里的未播放颜色；::after 把同一段文字按字体颜色叠在上面，
+    // 用遮罩按 --karaoke-progress（0 ~ 1，逐帧写入）从左到右露出。两层都带描边。
+    &__seg {
+        position: relative;
+        display: inline-block;
+        // 片段首尾的空格要保留，否则单词会粘在一起
+        white-space: pre;
+        color: var(--lyric-unsung-color);
+
+        &::after {
+            --karaoke-feather: 0.12em;
+            --karaoke-edge: calc(var(--karaoke-progress, 0) * (100% + var(--karaoke-feather)));
+
+            content: attr(data-text);
+            position: absolute;
+            inset: 0;
+            color: var(--lyric-sung-color);
+            // 阴影由底层文字提供，叠加层不再画一遍
+            text-shadow: none;
+            pointer-events: none;
+            // 遮罩只取透明度，颜色值无意义
+            -webkit-mask-image: linear-gradient(
+                to right,
+                black calc(var(--karaoke-edge) - var(--karaoke-feather)),
+                transparent var(--karaoke-edge)
+            );
+            mask-image: linear-gradient(
+                to right,
+                black calc(var(--karaoke-edge) - var(--karaoke-feather)),
+                transparent var(--karaoke-edge)
+            );
+        }
+    }
+
+    &__translation,
+    &__romanization {
         align-self: center;
         max-width: 100%;
         overflow: hidden;

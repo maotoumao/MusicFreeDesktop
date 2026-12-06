@@ -138,10 +138,46 @@ declare namespace ILyric {
         rawLrcTxt?: string;
     }
 
+    /** 一段带时间的文字（逐字 / 逐词）。时间为毫秒，从曲目开头算起的绝对时刻 */
+    interface ILyricSegment {
+        start: number;
+        /** 不知道就不填 */
+        end?: number;
+        /** 各片段按顺序直接拼接就是完整文本 */
+        text: string;
+    }
+
+    /** 一段文本：整串字符串，或一组带时间的片段。原文 / 译文 / 音译共用 */
+    type ILyricText = string | ILyricSegment[];
+
+    /** 结构化歌词的一行。时间为毫秒，从曲目开头算起的绝对时刻 */
+    interface ILyricLine {
+        start: number;
+        /** 不知道就不填 */
+        end?: number;
+        /** 原文 */
+        original: ILyricText;
+        /** 译文 */
+        translation?: ILyricText;
+        /** 音译（不限于拉丁字母） */
+        romanization?: ILyricText;
+        /** 演唱者标识：不透明字符串，只表示「相同 / 不同」 */
+        voice?: string;
+        /** 是否为背景人声（和声、叠句），与 voice 正交 */
+        isBackground?: boolean;
+    }
+
     interface ILyricSource {
+        /** @deprecated 旧协议的歌词 URL */
         lrc?: string;
+        /** 原文：标准行级 LRC 或纯文本 */
         rawLrc?: string;
+        /** 译文：标准行级 LRC 或纯文本 */
         translation?: string;
+        /** 音译：标准行级 LRC 或纯文本 */
+        romanization?: string;
+        /** 结构化歌词，有效时优先于 rawLrc */
+        lines?: ILyricLine[];
     }
 }
 

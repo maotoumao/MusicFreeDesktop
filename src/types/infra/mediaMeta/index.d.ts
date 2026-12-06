@@ -15,6 +15,10 @@ export interface IMediaMeta {
         rawLrc?: string;
         /** 翻译歌词 */
         translation?: string;
+        /** 音译歌词 */
+        romanization?: string;
+        /** 结构化歌词（已校验） */
+        lines?: ILyric.ILyricLine[];
     };
     /** 用户设置的歌词时间偏移（秒），正值歌词提前，负值延后 */
     lyricOffset?: number;

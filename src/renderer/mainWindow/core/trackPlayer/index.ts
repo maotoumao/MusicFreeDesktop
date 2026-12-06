@@ -22,6 +22,7 @@ import { REPEAT_MODE_MAP } from '@renderer/common/repeatModeMap';
 import { type IAudioController, createAudioController } from './audioController';
 import PlayQueue from './playQueue';
 import LyricManager from './lyricManager';
+import { setupLyricClock } from './lyricClock';
 import type { ICurrentLyric, IPlayOptions, IResolveSourceOptions } from './types';
 import { isHigherQuality, resolveSourcePreferLocal } from './resolveSourcePreferLocal';
 import {
@@ -38,12 +39,9 @@ import {
 
 // ─── AppSync 桥接 ───
 
-/** 当前句之后的一句；尚未到第一句时返回第一句 */
+/** 当前句之后的一句；尚未到第一句时返回第一句（背景人声行不算） */
 function getNextLrc(lyric: ICurrentLyric | null) {
-    const items = lyric?.parser?.getLyricItems();
-    if (!items) return null;
-    const current = lyric?.currentLrc;
-    return (current ? items[current.index + 1] : items[0]) ?? null;
+    return lyric?.parser?.getNextItem(lyric.currentLrc) ?? null;
 }
 
 /**
@@ -209,6 +207,7 @@ class TrackPlayer {
         this.bindAudioEvents();
         this.bindAppSyncCommands();
         setupAppSyncBridge();
+        setupLyricClock(this.audioController, this.lyricManager);
         this.bindMediaSession();
 
         // 6. beforeunload 兜底

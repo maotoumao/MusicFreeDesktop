@@ -36,6 +36,21 @@ export interface IAppState {
     nextLrc: IParsedLrcItem | null;
     progress: { currentTime: number; duration: number };
     isFavorite: boolean;
+    /** 歌词时钟采样，桌面歌词窗据此在本地外推位置做逐字高亮（只推给歌词窗） */
+    lyricClock: ILyricClock;
+}
+
+/**
+ * 歌词时钟采样。progress 的同步节流为 1 秒且不带采样时刻，不够逐字高亮用；
+ * 接收方按 position + (Date.now() - at) / 1000 * rate 外推（同一台机器，各进程时钟一致）。
+ */
+export interface ILyricClock {
+    /** 采样时歌词时间轴上的位置（秒），已含用户设置的歌词偏移 */
+    position: number;
+    /** 采样时刻，Date.now()（ms） */
+    at: number;
+    /** 位置每秒前进多少秒：播放中为播放倍速，其余状态为 0 */
+    rate: number;
 }
 
 export type AppStateType = keyof IAppState;

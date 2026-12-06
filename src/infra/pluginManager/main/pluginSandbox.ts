@@ -134,6 +134,16 @@ export function executePluginCode(
         appVersion: globalContext.appVersion,
         lang: sandboxOptions?.getLang?.() ?? '',
     };
+    // 宿主能力声明：静态只读，与用户设置无关。缺失即不支持。
+    // 用 getter + 空 setter 而不是 writable: false：插件的防御式写法
+    // `env.capabilities = env.capabilities || {}` 在严格模式下也不会抛错，值照样改不动
+    const capabilities = Object.freeze({ structuredLyric: true });
+    Object.defineProperty(env, 'capabilities', {
+        get: () => capabilities,
+        set: () => {},
+        enumerable: true,
+        configurable: false,
+    });
 
     // 构建 process 对象（对应旧版 plugin.ts 中的 _process）
     const _process = {

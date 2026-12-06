@@ -5,7 +5,13 @@
 import { useState, useEffect, useCallback, useRef, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronDown, MoreHorizontal, Languages, TextCursorInput } from 'lucide-react';
+import {
+    ChevronDown,
+    MoreHorizontal,
+    Languages,
+    Speech,
+    TextCursorInput,
+} from 'lucide-react';
 import { DesktopLyric } from '@renderer/common/icons';
 import { useAtomValue } from 'jotai/react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +27,7 @@ import LyricSettingsPopover from './LyricSettingsPopover';
 import PlaybackControls from './PlaybackControls';
 import { WindowControls } from '../WindowControls';
 import './index.scss';
+import './lyricKaraoke.scss';
 
 // ─── 动画配置 ───
 
@@ -45,6 +52,9 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
     const [fontScale, setFontScale] = useState(() => syncKV.get('player.lyricFontScale') ?? 1);
     const [showTranslation, setShowTranslation] = useState(
         () => syncKV.get('player.showLyricTranslation') ?? true,
+    );
+    const [showRomanization, setShowRomanization] = useState(
+        () => syncKV.get('player.showLyricRomanization') ?? false,
     );
     const [isSelectable, setIsSelectable] = useState(false);
 
@@ -81,6 +91,12 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
         syncKV.set('player.showLyricTranslation', show);
     }, []);
 
+    /** 音译开关变化 — 持久化到 SyncKV */
+    const handleShowRomanizationChange = useCallback((show: boolean) => {
+        setShowRomanization(show);
+        syncKV.set('player.showLyricRomanization', show);
+    }, []);
+
     /** 关闭设置面板 */
     const handleSettingsClose = useCallback(() => {
         setSettingsOpen(false);
@@ -90,9 +106,10 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
 
     const artworkSrc = currentMusic?.artwork;
 
-    // 歌词状态（翻译可用性）
+    // 歌词状态（翻译 / 音译可用性）
     const lyricState = useLyric();
     const hasTranslation = lyricState?.parser?.hasTranslation ?? false;
+    const hasRomanization = lyricState?.parser?.hasRomanization ?? false;
 
     // 桌面歌词状态
     const [desktopLyricEnabled, setDesktopLyricEnabled] = useConfigValue(
@@ -106,6 +123,10 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
     const handleTranslationToggle = useCallback(() => {
         handleShowTranslationChange(!showTranslation);
     }, [showTranslation, handleShowTranslationChange]);
+
+    const handleRomanizationToggle = useCallback(() => {
+        handleShowRomanizationChange(!showRomanization);
+    }, [showRomanization, handleShowRomanizationChange]);
 
     const handleSelectableToggle = useCallback(() => {
         setIsSelectable((prev) => !prev);
@@ -201,10 +222,11 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                                 <LyricPanel
                                     fontScale={fontScale}
                                     showTranslation={showTranslation}
+                                    showRomanization={showRomanization}
                                     isSelectable={isSelectable}
                                 />
 
-                                {/* 右下角工具栏：翻译 / 桌面歌词 / 设置 */}
+                                {/* 右下角工具栏：选择 / 翻译 / 音译 / 桌面歌词 / 设置 */}
                                 <div className="l-fullscreen-player__settings-anchor">
                                     <button
                                         className={cn(
@@ -239,6 +261,27 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                                         onClick={handleTranslationToggle}
                                     >
                                         <Languages size={16} />
+                                    </button>
+                                    <button
+                                        className={cn(
+                                            'l-fullscreen-player__tool-btn',
+                                            showRomanization && hasRomanization && 'is-active',
+                                            !hasRomanization && 'is-disabled',
+                                        )}
+                                        type="button"
+                                        title={
+                                            !hasRomanization
+                                                ? t('lyric.no_romanization')
+                                                : showRomanization
+                                                  ? t('lyric.hide_romanization')
+                                                  : t('lyric.show_romanization')
+                                        }
+                                        aria-label={t('lyric.romanization')}
+                                        aria-pressed={showRomanization && hasRomanization}
+                                        disabled={!hasRomanization}
+                                        onClick={handleRomanizationToggle}
+                                    >
+                                        <Speech size={16} />
                                     </button>
                                     <button
                                         className={cn(

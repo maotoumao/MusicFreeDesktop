@@ -6,6 +6,7 @@
  */
 
 import { cleanMediaInput, resetMediaItem, resetMediaItems } from '../common/mediaUtil';
+import { normalizeLyricSource } from './normalizeLyricLines';
 
 /**
  * 歌单相关方法的旧名称：手机端起插件协议改用 playlist 命名，旧插件只实现旧名。
@@ -150,12 +151,8 @@ export const methodNormalizers: Partial<
         afterCall(result) {
             if (!result) return null;
 
-            // 翻译提升逻辑统一在 getLyricAdapter 中处理，此处只做字段透传
-            return {
-                lrc: result.lrc,
-                rawLrc: result.rawLrc,
-                translation: result.translation,
-            };
+            // 翻译提升逻辑统一在 getLyricAdapter 中处理，此处只做字段透传与结构化歌词校验
+            return normalizeLyricSource(result);
         },
         defaultResult: () => null,
     },
