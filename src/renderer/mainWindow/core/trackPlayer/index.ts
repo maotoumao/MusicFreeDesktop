@@ -22,6 +22,7 @@ import { REPEAT_MODE_MAP } from '@renderer/common/repeatModeMap';
 import { type IAudioController, createAudioController } from './audioController';
 import PlayQueue from './playQueue';
 import LyricManager from './lyricManager';
+import { setupLyricClock } from './lyricClock';
 import type { ICurrentLyric, IPlayOptions, IResolveSourceOptions } from './types';
 import { isHigherQuality, resolveSourcePreferLocal } from './resolveSourcePreferLocal';
 import {
@@ -206,6 +207,7 @@ class TrackPlayer {
         this.bindAudioEvents();
         this.bindAppSyncCommands();
         setupAppSyncBridge();
+        setupLyricClock(this.audioController, this.lyricManager);
         this.bindMediaSession();
 
         // 6. beforeunload 兜底
