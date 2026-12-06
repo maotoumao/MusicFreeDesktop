@@ -6,7 +6,7 @@
 
 - **插件化音乐播放器**的桌面端：Electron + React 19 + TypeScript，electron-forge + webpack 打包，包管理用 **pnpm**。播放器不含音源，音源 / 歌词 / 榜单由插件（JS 模块）提供。
 - 三个窗口：主窗口、桌面歌词、迷你模式（`src/renderer/{mainWindow,lyricWindow,minimodeWindow}`）。preload 入口两个：`src/preload/main.ts`（主窗口）、`src/preload/auxiliary.ts`（另两个窗口）。
-- Win7 版单独构建：CI 用同目录的 `X.win7.ts` 覆盖 `X.ts` 后再打包。改有 `.win7.ts` 孪生文件的模块时，两个文件一起看。
+- Win7 版与 macOS 旧版（`darwin-x64-legacy`）单独构建：都用 Electron 22，CI 用同目录的 `X.win7.ts` 覆盖 `X.ts` 后再打包。改有 `.win7.ts` 孪生文件的模块时，两个文件一起看。
 
 ## 工作方式
 
