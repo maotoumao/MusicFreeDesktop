@@ -16,6 +16,12 @@ const MERGE_TOLERANCE_MS = 300;
  */
 export const MAX_LYRIC_TEXT_LENGTH = 300000;
 
+/**
+ * 一行里单段文本（原文 / 译文 / 音译各算一段）的字符数上限。
+ * 校验时超出就去掉这段文本；合并顶层译文 / 音译时，超出的顶层行同样当作没有
+ */
+export const MAX_LINE_TEXT_LENGTH = 1000;
+
 /** 行首的标准 LRC 时间标签（可连续多个）：[mm:ss]、[mm:ss.xx]、[hh:mm:ss.xx] */
 const LEADING_TIME_TAGS = /^\s*((?:\[\d+(?::\d+){1,2}(?:\.\d+)?\]\s*)+)/;
 const TIME_TAG = /\[[\d:.]+\]/g;
@@ -105,6 +111,9 @@ function toItem(line: ILyric.ILyricLine, index: number): IParsedLrcItem {
  * 带时间轴时，语义是「所有差值不超过 300 ms 的（行，顶层行）配对按差值升序贪心分配，
  * 一行、一个顶层行都最多用一次；差值相同先排前面的行，再排前面的顶层行」。
  * 实现上按差值 0…300 逐级扫描还没配上的行，不物化全部配对。
+ *
+ * 文字为空或超过单段文本上限的顶层行当作没有：不占文字总量，也不影响其他行；
+ * 纯文本按序号配时它仍占着自己的序号，对应的那一行配不上，下一行照常按序。
  */
 function mergeTopLevel(
     lines: ILyric.ILyricLine[],
@@ -114,6 +123,7 @@ function mergeTopLevel(
     budget: { left: number },
 ): void {
     const targets = items.filter((item) => !item.isBackground);
+    const usable = (text: string) => text !== '' && text.length <= MAX_LINE_TEXT_LENGTH;
     /** 把文字配给一行并计入文字总量；放不下时返回 false，这个角色到此为止 */
     const assign = (item: IParsedLrcItem, text: string): boolean => {
         if (text.length > budget.left) return false;
@@ -126,15 +136,15 @@ function mergeTopLevel(
     if (!topLevel.timed) {
         for (let i = 0; i < targets.length && i < topLevel.rows.length; ++i) {
             const text = topLevel.rows[i].text;
-            if (text && !assign(targets[i], text)) return;
+            if (usable(text) && !assign(targets[i], text)) return;
         }
         return;
     }
 
-    // 同一时刻的顶层行按原顺序排队，文字为空的不参与
+    // 同一时刻的顶层行按原顺序排队，文字为空或超长的不参与
     const queues = new Map<number, { texts: string[]; next: number }>();
     for (const row of topLevel.rows) {
-        if (!row.text) continue;
+        if (!usable(row.text)) continue;
         const queue = queues.get(row.ms);
         if (queue) queue.texts.push(row.text);
         else queues.set(row.ms, { texts: [row.text], next: 0 });

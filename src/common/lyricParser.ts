@@ -189,7 +189,8 @@ export default class LyricParser {
 
     /** 把译文 / 音译按时间戳配到原文行上；没有可配的行时返回 false */
     private mergeByTime(role: 'translation' | 'romanization', text: string): boolean {
-        const roleItems = this.parseLyricImpl(text).lrcItems;
+        // 只用得到行，不解析元数据：插件给的译文 / 音译不必过那条会回溯的元数据正则
+        const roleItems = this.parseLyricImpl(text, true).lrcItems;
         if (roleItems.length === 0) return false;
 
         // Two-pointer merge: both arrays are sorted by time
@@ -243,7 +244,8 @@ export default class LyricParser {
         return meta;
     }
 
-    private parseLyricImpl(raw: string) {
+    /** @param skipMeta 不解析首个时间标签之前的元数据（[ti:…]、[offset:…]），meta 返回空对象 */
+    private parseLyricImpl(raw: string, skipMeta = false) {
         raw = raw.trim();
 
         const timeRegLocal = /\[[\d:.]+\]/g;
@@ -251,7 +253,7 @@ export default class LyricParser {
         const rawTimes = raw.match(timeRegLocal) ?? [];
         const len = rawTimes.length;
 
-        const meta = this.parseMetaImpl(rawLrcs[0].trim());
+        const meta = skipMeta ? {} : this.parseMetaImpl(rawLrcs[0].trim());
 
         // Use cursor instead of shift() to avoid O(n²) array re-indexing
         let cursor = 1;

@@ -12,7 +12,7 @@
  * - 体量有上限，见下面的常量
  */
 
-import { MAX_LYRIC_TEXT_LENGTH } from '@common/structuredLyric';
+import { MAX_LINE_TEXT_LENGTH, MAX_LYRIC_TEXT_LENGTH } from '@common/structuredLyric';
 
 /** 行数上限，超过就放弃 lines */
 const MAX_LINES = 3000;
@@ -20,8 +20,6 @@ const MAX_LINES = 3000;
 const MAX_SEGMENTS = 300;
 /** 整首歌的片段总数上限，超过后所有文本降级为字符串（只保留行级时间） */
 const MAX_TOTAL_SEGMENTS = 20000;
-/** 单段文本的字符数上限，超过就去掉这段文本 */
-const MAX_TEXT_LENGTH = 1000;
 /** voice 的字符数上限，超过视为没有 */
 const MAX_VOICE_LENGTH = 100;
 
@@ -77,7 +75,7 @@ function normalizeText(
     budget: IBudget,
 ): ILyric.ILyricText | undefined {
     if (typeof text === 'string') {
-        if (text.length > MAX_TEXT_LENGTH || !text.trim()) return undefined;
+        if (text.length > MAX_LINE_TEXT_LENGTH || !text.trim()) return undefined;
         budget.chars += text.length;
         return text;
     }
@@ -97,7 +95,7 @@ function normalizeText(
         if (typeof segText !== 'string') return undefined;
         if (segText === '') continue;
         plain += segText;
-        if (plain.length > MAX_TEXT_LENGTH) return undefined;
+        if (plain.length > MAX_LINE_TEXT_LENGTH) return undefined;
         if (!timed) continue;
 
         const segStart: unknown = raw.start;
