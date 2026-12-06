@@ -28,6 +28,8 @@ export interface ISyncKVSchema {
     'player.currentProgress': number;
     'player.lyricFontScale': number;
     'player.showLyricTranslation': boolean;
+    /** 全屏播放器歌词是否显示音译（默认不显示） */
+    'player.showLyricRomanization': boolean;
     'search.history': string[];
     /** 本地音乐列表的排序状态 */
     'localMusic.sort': ISongTableSort;

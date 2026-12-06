@@ -24,7 +24,7 @@ const FONT_SIZE_MAX = 80;
 /**
  * 歌词设置
  *
- * 配置项：enableDesktopLyric、alwaysOnTop、lockLyric、showTranslation、doubleLine、
+ * 配置项：enableDesktopLyric、alwaysOnTop、lockLyric、showTranslation、showRomanization、doubleLine、
  *         fontData、fontColor、strokeColor、fontSize
  */
 export function LyricSection() {
@@ -33,6 +33,7 @@ export function LyricSection() {
     const [alwaysOnTop, setAlwaysOnTop] = useConfigValue('lyric.alwaysOnTop');
     const [lockLyric, setLockLyric] = useConfigValue('lyric.lockLyric');
     const [showTranslation, setShowTranslation] = useConfigValue('lyric.showTranslation');
+    const [showRomanization, setShowRomanization] = useConfigValue('lyric.showRomanization');
     const [doubleLine, setDoubleLine] = useConfigValue('lyric.doubleLine');
     const [fontData, setFontData] = useConfigValue('lyric.fontData');
     const [fontColor, setFontColor] = useConfigValue('lyric.fontColor');
@@ -162,6 +163,13 @@ export function LyricSection() {
                 label={t('settings.lyric.show_translation_label')}
                 description={t('settings.lyric.show_translation_desc')}
                 control={<Toggle checked={showTranslation ?? true} onChange={setShowTranslation} />}
+            />
+            <SettingRow
+                label={t('settings.lyric.show_romanization_label')}
+                description={t('settings.lyric.show_romanization_desc')}
+                control={
+                    <Toggle checked={showRomanization ?? false} onChange={setShowRomanization} />
+                }
             />
             <SettingRow
                 label={t('settings.lyric.double_line_label')}

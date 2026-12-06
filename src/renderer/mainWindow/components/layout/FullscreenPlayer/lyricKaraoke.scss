@@ -1,0 +1,56 @@
+// ============================================================================
+// FullscreenPlayer — 歌词的音译 / 逐字高亮 / 背景人声行
+// ============================================================================
+// 接在 index.scss 之后加载（见 index.tsx），只放这三样新增的样式；
+// 歌词行的基础样式仍在 index.scss。
+
+.l-fullscreen-player {
+    // ── 音译：在原文上方，小一号，配色与翻译一致 ──
+
+    &__lyric-roma {
+        margin-bottom: var(--space-1);
+        font-size: 0.6em;
+        font-weight: var(--font-weight-normal);
+        color: var(--color-text-muted);
+
+        .is-active & {
+            color: var(--color-text-brand);
+        }
+    }
+
+    // ── 逐字片段 ──
+    // 只有正在唱的行会拆成片段；--karaoke-progress（0 ~ 1）由逐帧循环写在片段元素上。
+    // 用裁剪到文字的渐变背景做从左到右的擦色：已唱部分为品牌色，未唱部分为次要色，
+    // 交界处留一小段渐变，过渡不生硬。
+
+    &__lyric-seg {
+        --karaoke-feather: 0.3em;
+        --karaoke-edge: calc(var(--karaoke-progress, 0) * (100% + var(--karaoke-feather)));
+        // 所在行没在唱（相邻的背景行唱之前 / 唱完之后）：两端同色，等同普通文字
+        --karaoke-sung-color: currentColor;
+        --karaoke-unsung-color: currentColor;
+
+        background-image: linear-gradient(
+            to right,
+            var(--karaoke-sung-color) calc(var(--karaoke-edge) - var(--karaoke-feather)),
+            var(--karaoke-unsung-color) var(--karaoke-edge)
+        );
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+
+        .is-active & {
+            --karaoke-sung-color: var(--color-text-brand);
+            --karaoke-unsung-color: var(--color-text-muted);
+        }
+    }
+
+    // ── 背景人声行 ──
+    // 字号小一档（由组件设置）、整体更淡，并向上收紧，贴着它伴随的主行。
+
+    &__lyric-line--background {
+        margin-top: calc(var(--space-2) * -1);
+        padding-top: 0;
+        opacity: var(--opacity-muted);
+    }
+}

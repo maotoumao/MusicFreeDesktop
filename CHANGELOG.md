@@ -14,12 +14,16 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### 新增
 
+- 全屏播放器的歌词面板和桌面歌词窗口支持逐字高亮。
+- 插件提供音译时，可显示在原文上方，默认关闭；全屏播放器和桌面歌词各有独立开关。
+- 伴唱（和声）行仅在全屏歌词面板显示，字更小、颜色更淡。
 - 安装本地插件和添加扫描文件夹支持多选，也可以一次拖入多个插件文件，安装结果汇总在一条提示中。
 - 下载页「已完成」支持按列排序；歌单（每个歌单分别）和「已完成」会记住排序方式，「#」列可以倒序。
 - 设置 → 常规新增「减少视觉特效」，关闭背景模糊（毛玻璃）以降低 GPU 负载。
 
 ### 变更
 
+- 插件协议新增结构化歌词字段。插件可通过 env.capabilities.structuredLyric 判断客户端是否支持结构化歌词。
 - 输入版本号后，可一键整理更新日志、更新项目版本号，并构建和发布新版本。
 - 桌面版构建达到 60 分钟时会自动停止。
 
@@ -37,12 +41,16 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- Word-by-word lyric highlighting in the fullscreen player's lyrics panel and the desktop lyrics window.
+- Romanization from plugins can be shown above the original lyrics; off by default, with separate toggles for the fullscreen player and desktop lyrics.
+- Backing vocal lines appear only in the fullscreen lyrics panel, in smaller, lighter text.
 - Installing local plugins and adding scan folders now support multiple selection, and several plugin files can be dropped at once, with the results summarized in one message.
 - The Completed tab on the Downloads page can be sorted by column; playlists (each on its own) and the Completed tab remember their sort, and the # column can be reversed.
 - Add "Reduce visual effects" under Settings → General, which turns off background blur (frosted glass) to reduce GPU load.
 
 ### Changed
 
+- Add structured lyric fields to the plugin protocol. Plugins can check client support with env.capabilities.structuredLyric.
 - Enter a version number to update the changelog and project version, then build and publish the release, all in one step.
 - Desktop builds now time out after 60 minutes.
 

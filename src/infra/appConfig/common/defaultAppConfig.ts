@@ -28,6 +28,7 @@ const defaultAppConfig: IAppConfig = {
     'lyric.strokeColor': '#f5c542',
     'lyric.fontSize': 48,
     'lyric.showTranslation': true,
+    'lyric.showRomanization': false,
     'lyric.doubleLine': false,
     'shortCut.enableLocal': true,
     'shortCut.enableGlobal': false,
