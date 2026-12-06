@@ -138,13 +138,19 @@ export default function SearchLyricModal({ close }: SearchLyricModalProps) {
                     args: [lyricItem],
                 });
 
-                if (!lyricSource?.rawLrc && !lyricSource?.translation) {
+                // 结构化歌词（lines）有效时可以没有 rawLrc
+                const lines = lyricSource?.lines?.length ? lyricSource.lines : undefined;
+                if (!lines && !lyricSource?.rawLrc && !lyricSource?.translation) {
                     showToast(t('lyric.no_content'), { type: 'warn' });
                     return;
                 }
 
-                const rawLrc = lyricSource.rawLrc ?? lyricSource.translation;
-                const translation = lyricSource.rawLrc ? lyricSource.translation : undefined;
+                // 有 lines 时顶层字符串原样保存；否则仅有翻译无原文时，将翻译提升为原文
+                const rawLrc = lines
+                    ? lyricSource.rawLrc
+                    : (lyricSource.rawLrc ?? lyricSource.translation);
+                const translation =
+                    lines || lyricSource.rawLrc ? lyricSource.translation : undefined;
 
                 // 写入 mediaMeta
                 await mediaMeta.setMeta(currentMusic.platform, String(currentMusic.id), {
@@ -152,6 +158,8 @@ export default function SearchLyricModal({ close }: SearchLyricModalProps) {
                         musicItem: lyricItem,
                         rawLrc,
                         translation,
+                        romanization: lyricSource.romanization,
+                        lines,
                     },
                 });
 
