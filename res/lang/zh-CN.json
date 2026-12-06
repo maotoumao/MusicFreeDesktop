@@ -445,6 +445,8 @@
             "font_size_desc": "桌面歌词字号（12–80）",
             "font_color_label": "歌词字体颜色",
             "font_color_desc": "当前歌词强调色",
+            "unplayed_color_label": "未播放颜色",
+            "unplayed_color_desc": "逐字歌词当前行中尚未唱到的文字颜色",
             "stroke_color_label": "歌词描边颜色",
             "stroke_color_desc": "歌词文字描边颜色"
         },

@@ -44,18 +44,11 @@ export function resolveDoubleLineSlot(
 }
 
 /**
- * 把 #rgb / #rrggbb 调成指定不透明度的 #rrggbbaa，用作逐字歌词「未唱」部分的颜色。
- * 认不出的写法原样返回（已唱与未唱同色，只是看不出擦色，不影响显示）。
+ * 校验配置里的十六进制颜色（#rgb / #rrggbb / #rrggbbaa，不分大小写，容许前后空格）。
+ * 合法时返回去掉空格的写法，其余（非字符串、空串、别的写法）返回 undefined，由调用方回退默认值。
  */
-export function dimColor(color: string, alpha: number): string {
-    const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(
-        typeof color === 'string' ? color.trim() : '',
-    );
-    if (!match) return color;
-
-    const hex = match[1].length === 3 ? match[1].replace(/./g, '$&$&') : match[1];
-    const clamped = Math.min(Math.max(alpha, 0), 1);
-    return `#${hex}${Math.round(clamped * 255)
-        .toString(16)
-        .padStart(2, '0')}`;
+export function parseHexColor(value: unknown): string | undefined {
+    if (typeof value !== 'string') return undefined;
+    const color = value.trim();
+    return /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color) ? color : undefined;
 }

@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### 新增
 
-- 全屏播放器的歌词面板和桌面歌词窗口支持逐字高亮。
+- 全屏播放器的歌词面板和桌面歌词窗口支持逐字高亮。桌面歌词新增「未播放颜色」，可单独设置当前行中尚未唱到的文字颜色，默认为白色（40% 不透明度）。
 - 插件提供音译时，可显示在原文上方，默认关闭；全屏播放器和桌面歌词各有独立开关。
 - 伴唱（和声）行仅在全屏歌词面板显示，字更小、颜色更淡。
 - 安装本地插件和添加扫描文件夹支持多选，也可以一次拖入多个插件文件，安装结果汇总在一条提示中。
@@ -41,7 +41,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Added
 
-- Word-by-word lyric highlighting in the fullscreen player's lyrics panel and the desktop lyrics window.
+- Word-by-word lyric highlighting in the fullscreen player's lyrics panel and the desktop lyrics window. The desktop lyrics window adds an "Unsung lyrics color" setting for the unsung text in the current line, with white at 40% opacity by default.
 - Romanization from plugins can be shown above the original lyrics; off by default, with separate toggles for the fullscreen player and desktop lyrics.
 - Backing vocal lines appear only in the fullscreen lyrics panel, in smaller, lighter text.
 - Installing local plugins and adding scan folders now support multiple selection, and several plugin files can be dropped at once, with the results summarized in one message.

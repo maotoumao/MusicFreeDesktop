@@ -50,6 +50,8 @@ interface _IAppConfig {
     'lyric.fontData': FontData;
     /** 字体颜色 */
     'lyric.fontColor': string;
+    /** 逐字歌词当前句未唱部分的颜色 */
+    'lyric.unplayedColor': string;
     /** 字体大小 */
     'lyric.fontSize': number;
     /** 描边颜色 */

@@ -29,7 +29,7 @@ import {
 } from '@renderer/common/karaoke/timing';
 import type { IAppState } from '@appTypes/infra/appSync';
 
-import { dimColor, resolveDoubleLineSlot, type IDoubleLineSlot } from './helpers';
+import { parseHexColor, resolveDoubleLineSlot, type IDoubleLineSlot } from './helpers';
 
 import './index.scss';
 
@@ -39,8 +39,8 @@ const TRANSLATION_FONT_SCALE = 0.6;
 // ── 音译、主句、翻译三行同时显示时整体缩小的比例（三行合计不超过文字区高度） ──
 const COMPACT_FONT_SCALE = 0.75;
 
-// ── 逐字歌词未唱部分：字体颜色的不透明度 ──
-const UNSUNG_ALPHA = 0.4;
+// ── 逐字歌词未唱部分的默认颜色（与 defaultAppConfig 一致），配置缺失或不合法时回退用 ──
+const DEFAULT_UNPLAYED_COLOR = '#ffffff66';
 
 const SEG_CLASS = 'lyric-text__seg';
 
@@ -86,15 +86,16 @@ function useLyricKaraoke(
     }, [repaint]);
 }
 
-/** 逐字歌词的两种颜色：已唱为字体颜色，未唱为调淡的字体颜色；写成 CSS 变量给片段样式用 */
+/** 逐字歌词的两种颜色：已唱为字体颜色，未唱为设置里的未播放颜色；写成 CSS 变量给片段样式用 */
 function useKaraokeColors(fontColor: string): CSSProperties {
+    const [unplayedColor] = useConfigValue('lyric.unplayedColor');
     return useMemo(
         () =>
             ({
                 '--lyric-sung-color': fontColor,
-                '--lyric-unsung-color': dimColor(fontColor, UNSUNG_ALPHA),
+                '--lyric-unsung-color': parseHexColor(unplayedColor) ?? DEFAULT_UNPLAYED_COLOR,
             }) as CSSProperties,
-        [fontColor],
+        [fontColor, unplayedColor],
     );
 }
 

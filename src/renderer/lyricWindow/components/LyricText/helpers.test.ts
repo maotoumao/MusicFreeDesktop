@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { dimColor, resolveDoubleLineSlot, type IDoubleLineSlot } from './helpers';
+import { parseHexColor, resolveDoubleLineSlot, type IDoubleLineSlot } from './helpers';
 
 /** 依次喂入（当前句行号, 下一句行号），返回每一步当前句是否在上行 */
 function play(steps: Array<[number | undefined, number | undefined]>): boolean[] {
@@ -69,22 +69,58 @@ describe('resolveDoubleLineSlot', () => {
     });
 });
 
-describe('dimColor', () => {
-    it('appends alpha to 6-digit and 3-digit hex colors', () => {
-        assert.equal(dimColor('#ffffff', 0.4), '#ffffff66');
-        assert.equal(dimColor('#F5C542', 1), '#F5C542ff');
-        assert.equal(dimColor('#abc', 0), '#aabbcc00');
+describe('parseHexColor', () => {
+    it('accepts 3-, 6- and 8-digit hex colors', () => {
+        assert.equal(parseHexColor('#abc'), '#abc');
+        assert.equal(parseHexColor('#ff8800'), '#ff8800');
+        assert.equal(parseHexColor('#ffffff66'), '#ffffff66');
     });
 
-    it('clamps alpha', () => {
-        assert.equal(dimColor('#000000', 2), '#000000ff');
-        assert.equal(dimColor('#000000', -1), '#00000000');
+    it('is case-insensitive and keeps the original casing', () => {
+        assert.equal(parseHexColor('#F5C542'), '#F5C542');
+        assert.equal(parseHexColor('#FFFFFF66'), '#FFFFFF66');
+        assert.equal(parseHexColor('#AbC'), '#AbC');
     });
 
-    it('returns other notations unchanged', () => {
-        assert.equal(dimColor('rgb(1, 2, 3)', 0.4), 'rgb(1, 2, 3)');
-        assert.equal(dimColor('red', 0.4), 'red');
-        assert.equal(dimColor('#ffffff80', 0.4), '#ffffff80');
-        assert.equal(dimColor(undefined as any, 0.4), undefined);
+    it('trims surrounding whitespace', () => {
+        assert.equal(parseHexColor('  #ffffff66 '), '#ffffff66');
+        assert.equal(parseHexColor('\t#abc\n'), '#abc');
+    });
+
+    it('rejects strings that are not hex colors', () => {
+        for (const value of [
+            '',
+            '   ',
+            '#',
+            '#ff',
+            '#ffff',
+            '#fffff',
+            '#fffffff',
+            '#fffffffff',
+            '#gggggg',
+            'ffffff',
+            '#fff fff',
+            'red',
+            'rgb(1, 2, 3)',
+            '#fff; background: url(x)',
+        ]) {
+            assert.equal(parseHexColor(value), undefined, JSON.stringify(value));
+        }
+    });
+
+    it('rejects non-string values', () => {
+        for (const value of [
+            undefined,
+            null,
+            0,
+            0xffffff,
+            true,
+            {},
+            [],
+            ['#ffffff'],
+            () => '#fff',
+        ]) {
+            assert.equal(parseHexColor(value), undefined);
+        }
     });
 });

@@ -18,6 +18,10 @@ const COLOR_SWATCHES = [
     '#f97316',
 ];
 
+/** 未播放颜色的默认值（白色 40% 不透明度）；色块里放在最前，改过之后也能一键回到默认观感 */
+const UNPLAYED_COLOR_DEFAULT = '#ffffff66';
+const UNPLAYED_COLOR_SWATCHES = [UNPLAYED_COLOR_DEFAULT, ...COLOR_SWATCHES];
+
 const FONT_SIZE_MIN = 12;
 const FONT_SIZE_MAX = 80;
 
@@ -25,7 +29,7 @@ const FONT_SIZE_MAX = 80;
  * 歌词设置
  *
  * 配置项：enableDesktopLyric、alwaysOnTop、lockLyric、showTranslation、showRomanization、doubleLine、
- *         fontData、fontColor、strokeColor、fontSize
+ *         fontData、fontColor、unplayedColor、strokeColor、fontSize
  */
 export function LyricSection() {
     const { t } = useTranslation();
@@ -37,6 +41,7 @@ export function LyricSection() {
     const [doubleLine, setDoubleLine] = useConfigValue('lyric.doubleLine');
     const [fontData, setFontData] = useConfigValue('lyric.fontData');
     const [fontColor, setFontColor] = useConfigValue('lyric.fontColor');
+    const [unplayedColor, setUnplayedColor] = useConfigValue('lyric.unplayedColor');
     const [strokeColor, setStrokeColor] = useConfigValue('lyric.strokeColor');
     const [fontSize, setFontSize] = useConfigValue('lyric.fontSize');
 
@@ -226,6 +231,22 @@ export function LyricSection() {
                 control={<ColorPicker value={fontColor ?? '#ffffff'} onChange={setFontColor} />}
             />
             <SettingRow
+                label={t('settings.lyric.unplayed_color_label')}
+                description={t('settings.lyric.unplayed_color_desc')}
+                control={
+                    <ColorPicker
+                        // 配置按不可信处理：手改成非字符串时不交给取色器（正则会抛错让整页渲染失败）
+                        value={
+                            typeof unplayedColor === 'string'
+                                ? unplayedColor
+                                : UNPLAYED_COLOR_DEFAULT
+                        }
+                        swatches={UNPLAYED_COLOR_SWATCHES}
+                        onChange={setUnplayedColor}
+                    />
+                }
+            />
+            <SettingRow
                 label={t('settings.lyric.stroke_color_label')}
                 description={t('settings.lyric.stroke_color_desc')}
                 control={<ColorPicker value={strokeColor ?? '#f5c542'} onChange={setStrokeColor} />}
@@ -235,7 +256,15 @@ export function LyricSection() {
 }
 
 /** 内联颜色选择器 — 原生 color input 使用 onBlur 提交 */
-function ColorPicker({ value, onChange }: { value: string; onChange: (color: string) => void }) {
+function ColorPicker({
+    value,
+    swatches = COLOR_SWATCHES,
+    onChange,
+}: {
+    value: string;
+    swatches?: string[];
+    onChange: (color: string) => void;
+}) {
     const [localColor, setLocalColor] = useState(value);
 
     useEffect(() => {
@@ -252,17 +281,21 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (color: str
         }
     }, [localColor, value, onChange]);
 
+    // 原生取色器只认 #rrggbb：带透明度的 8 位色（未播放颜色的默认值）只把颜色部分交给它，
+    // 否则旧内核（Win7 版）会显示成黑色
+    const nativeColor = /^#[0-9a-f]{8}$/i.test(localColor) ? localColor.slice(0, 7) : localColor;
+
     return (
         <div className="p-setting__color-picker">
             <input
                 type="color"
-                value={localColor}
+                value={nativeColor}
                 onChange={handleNativeChange}
                 onBlur={handleNativeBlur}
                 className="p-setting__color-input"
             />
             <div className="p-setting__color-swatches">
-                {COLOR_SWATCHES.map((color) => (
+                {swatches.map((color) => (
                     <button
                         type="button"
                         key={color}
