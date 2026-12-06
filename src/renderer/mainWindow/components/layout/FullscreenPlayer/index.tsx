@@ -9,7 +9,7 @@ import {
     ChevronDown,
     MoreHorizontal,
     Languages,
-    CaseSensitive,
+    Speech,
     TextCursorInput,
 } from 'lucide-react';
 import { DesktopLyric } from '@renderer/common/icons';
@@ -281,7 +281,7 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                                         disabled={!hasRomanization}
                                         onClick={handleRomanizationToggle}
                                     >
-                                        <CaseSensitive size={16} />
+                                        <Speech size={16} />
                                     </button>
                                     <button
                                         className={cn(

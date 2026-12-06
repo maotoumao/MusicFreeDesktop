@@ -15,7 +15,7 @@ import {
     AArrowUp,
     AArrowDown,
     Languages,
-    CaseSensitive,
+    Speech,
     AlignHorizontalJustifyCenter,
     Rows2,
 } from 'lucide-react';
@@ -174,7 +174,7 @@ function UnlockedToolbar({ visible }: { visible: boolean }) {
                     appConfig.setConfig({ 'lyric.showRomanization': !isRomanizationOn });
                 }}
             >
-                <CaseSensitive size={16} />
+                <Speech size={16} />
             </button>
 
             <span className="lyric-toolbar__sep" />
