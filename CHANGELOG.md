@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 插件协议新增结构化歌词字段。插件可通过 env.capabilities.structuredLyric 判断客户端是否支持结构化歌词。
 - 输入版本号后，可一键整理更新日志、更新项目版本号，并构建和发布新版本。
 - 桌面版构建达到 60 分钟时会自动停止。
+- 更新提示弹窗按界面语言显示更新说明：中文界面显示中文，其他语言界面显示英文。该版本没有英文说明时，显示中文。
 
 ### 修复
 
@@ -53,6 +54,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Add structured lyric fields to the plugin protocol. Plugins can check client support with env.capabilities.structuredLyric.
 - Enter a version number to update the changelog and project version, then build and publish the release, all in one step.
 - Desktop builds now time out after 60 minutes.
+- The update prompt now shows release notes in Chinese when the interface is set to Chinese, and in English for all other languages. If a release has no English notes, the prompt shows the Chinese notes.
 
 ### Fixed
 
