@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 修复读取旧版数据失败时迁移仍被标记为已完成、之后无法再迁移的问题；现在会在下次启动时重试。
 - 修复主题相关的问题：浅色主题下列表底部提示和空状态文字看不清；旧版主题包的配色不生效（现在会生效，并在主题页标上「旧版主题」，Win7 版与 macOS 旧版除外）；只改了样式文件的主题重启后仍显示旧样式；动态背景主题卡顿、GPU 占用高（现在会自动关闭毛玻璃效果，[#465](https://github.com/maotoumao/MusicFreeDesktop/issues/465)）；快速切换主题时残留上一个主题的动态背景，以及动态背景文件缺失时启动白屏。
 - 修复插件一直未返回歌词时无法尝试其他歌词来源，以及从播放列表切歌时未用歌曲自带的歌词链接兜底的问题。现在每次向插件获取歌词最多等待 10 秒，超时后会继续尝试其他可用来源。
+- 修复 Windows 7 版无法加载依赖 `cheerio` 的插件的问题。新增的 macOS 旧版也支持加载这类插件。
 
 ### Added
 
@@ -69,6 +70,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Fix migration being marked as done when the old data could not be read, so it was never retried; it now retries at the next startup.
 - Fix several theme issues: list footer hints and empty-state text being hard to read on light themes; colors from older theme packs not applying (they now apply and are marked "Legacy" on the theme page, except on the Win7 and legacy macOS builds); a theme still showing old styles after restart when only its stylesheet changed; stutter and high GPU usage with animated-background themes (frosted-glass effects are now turned off for them, [#465](https://github.com/maotoumao/MusicFreeDesktop/issues/465)); and the previous theme's animated background staying after switching themes quickly, or a blank window at startup when an animated background file is missing.
 - Fix stalled plugin requests blocking other lyrics sources, and use the track’s own lyrics URL as a fallback when switching tracks from a playlist. Each plugin lyrics request now waits up to 10 seconds before trying other available sources.
+- Fix an issue that prevented plugins that depend on `cheerio` from loading on Windows 7. These plugins can also load in the new legacy macOS build.
 
 ---
 

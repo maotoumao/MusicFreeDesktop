@@ -173,6 +173,9 @@ Build、Publish Release、Sync R2 的 shell 正则与脚本的 `versionFromTag` 
 
 ## 读取方
 
+新增 kind（文件名模式）时，官网下载页要先上线识别它的版本：下载页逐个校验 `files`，不认识的文件名会让整份清单作废、退回 GitHub 兜底。
+Build 每次都会产出全部安装包，所以第一个带新安装包的预发布同步到 R2 时就会触发，不用等正式版。
+
 - 官网下载页在浏览器里读 `https://dl.catcat.work/musicfree/<product>/latest.json`（R2 已为 `https://musicfree.catcat.work` 配 CORS）；读不到时改读 GitHub API 的 latest release，再不行给 Releases 页链接。
 - App 的更新检查读仓库 master 上的 `release/version.json`（经 raw / jsDelivr 等镜像）。字段：
   - `version`：正式版版本号（不带 v）；

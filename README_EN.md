@@ -49,6 +49,8 @@ A plugin-based, customizable, ad-free music player for **Windows**, **macOS**, a
 
 The `legacy` packages are built on an older Electron for compatibility; some visual effects differ slightly from the regular packages.
 
+Like the Windows 7 version, the legacy macOS version (for Intel Macs running macOS 10.13 through 12) does not write audio file tags when you download or edit songs. If you switch from the regular version (for macOS 13 or later) to the legacy version on the same Mac, your recently played history from the regular version will be cleared.
+
 ---
 
 ## 🚀 Features
