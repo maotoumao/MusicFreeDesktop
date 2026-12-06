@@ -3,12 +3,35 @@
  *
  * 原则：不修复，只降级。片段数组 → 字符串 → 去掉这段文本 → 去掉这一行 → 放弃 lines。
  * 输出是只含协议字段的宿主侧纯对象：毫秒取整、按 start 稳定排序，可直接过 IPC、写入缓存。
+ *
+ * 插件返回的数据按完全不可信处理：
+ * - 只按已知字段、固定层级读（行 → 文本 → 片段），不递归、不序列化原始对象，
+ *   循环引用和深层嵌套不会被走到
+ * - 数组长度只读一次、按下标遍历，不走插件对象自带的迭代器
+ * - 读任何属性都可能抛错，由 normalizeLyricSource 统一接住，当作没有 lines
+ * - 体量有上限，见下面的常量
  */
 
 /** 行数上限，超过就放弃 lines */
 const MAX_LINES = 3000;
 /** 单段文本的片段数上限，超过就去掉这段文本 */
 const MAX_SEGMENTS = 300;
+/** 整首歌的片段总数上限，超过后所有文本降级为字符串（只保留行级时间） */
+const MAX_TOTAL_SEGMENTS = 20000;
+/** 单段文本的字符数上限，超过就去掉这段文本 */
+const MAX_TEXT_LENGTH = 1000;
+/** voice 的字符数上限，超过视为没有 */
+const MAX_VOICE_LENGTH = 100;
+
+/** 一次校验内累计的片段数 */
+interface ISegmentBudget {
+    used: number;
+}
+
+/** 整数毫秒；`+ 0` 把 -0 归成 0 */
+function toMs(value: number): number {
+    return Math.round(value) + 0;
+}
 
 /*
  * 区间与顺序一律用插件给的原值判断，判断通过后再四舍五入到整数毫秒：
@@ -35,22 +58,28 @@ function normalizeText(
     text: unknown,
     lineStart: number,
     lineEnd: number | undefined,
+    budget: ISegmentBudget,
 ): ILyric.ILyricText | undefined {
     if (typeof text === 'string') {
-        return text.trim() ? text : undefined;
+        return text.length <= MAX_TEXT_LENGTH && text.trim() ? text : undefined;
     }
-    if (!Array.isArray(text) || text.length > MAX_SEGMENTS) return undefined;
+    if (!Array.isArray(text)) return undefined;
+    const count: unknown = text.length;
+    if (typeof count !== 'number' || count > MAX_SEGMENTS) return undefined;
 
     const segments: ILyric.ILyricSegment[] = [];
     let plain = '';
-    let timed = true;
+    // 片段总数已超预算时不再生成片段，直接拼成字符串
+    let timed = budget.used <= MAX_TOTAL_SEGMENTS;
     let prevStart = lineStart;
 
-    for (const raw of text) {
+    for (let i = 0; i < count; ++i) {
+        const raw = text[i];
         const segText: unknown = raw?.text;
         if (typeof segText !== 'string') return undefined;
         if (segText === '') continue;
         plain += segText;
+        if (plain.length > MAX_TEXT_LENGTH) return undefined;
         if (!timed) continue;
 
         const segStart: unknown = raw.start;
@@ -64,74 +93,116 @@ function normalizeText(
         }
         prevStart = segStart;
 
-        const segment: ILyric.ILyricSegment = { start: Math.round(segStart), text: segText };
-        if (isEnd(raw.end, segStart)) segment.end = Math.round(raw.end);
+        const segment: ILyric.ILyricSegment = { start: toMs(segStart), text: segText };
+        const segEnd: unknown = raw.end;
+        if (isEnd(segEnd, segStart)) segment.end = toMs(segEnd);
         segments.push(segment);
     }
 
     if (!plain.trim()) return undefined;
-    return timed ? segments : plain;
+    if (!timed) return plain;
+    budget.used += segments.length;
+    return segments;
+}
+
+/** 片段数组 → 整行字符串 */
+function toPlainText(text: ILyric.ILyricText): string {
+    return typeof text === 'string' ? text : text.map((segment) => segment.text).join('');
 }
 
 /** 校验一行；无效时返回 undefined */
-function normalizeLine(raw: any): ILyric.ILyricLine | undefined {
+function normalizeLine(raw: any, budget: ISegmentBudget): ILyric.ILyricLine | undefined {
     if (!raw || typeof raw !== 'object') return undefined;
 
     const start: unknown = raw.start;
     if (!isStart(start)) return undefined;
-    const end: number | undefined = isEnd(raw.end, start) ? raw.end : undefined;
+    const rawEnd: unknown = raw.end;
+    const end: number | undefined = isEnd(rawEnd, start) ? rawEnd : undefined;
 
-    const original = normalizeText(raw.original, start, end);
+    const original = normalizeText(raw.original, start, end, budget);
     if (original === undefined) return undefined;
 
-    const line: ILyric.ILyricLine = { start: Math.round(start), original };
-    if (end !== undefined) line.end = Math.round(end);
+    const line: ILyric.ILyricLine = { start: toMs(start), original };
+    if (end !== undefined) line.end = toMs(end);
 
-    const translation = normalizeText(raw.translation, start, end);
+    const translation = normalizeText(raw.translation, start, end, budget);
     if (translation !== undefined) line.translation = translation;
-    const romanization = normalizeText(raw.romanization, start, end);
+    const romanization = normalizeText(raw.romanization, start, end, budget);
     if (romanization !== undefined) line.romanization = romanization;
 
-    if (typeof raw.voice === 'string' && raw.voice) line.voice = raw.voice;
+    const voice: unknown = raw.voice;
+    if (typeof voice === 'string' && voice && voice.length <= MAX_VOICE_LENGTH) line.voice = voice;
     if (raw.isBackground === true) line.isBackground = true;
 
     return line;
 }
 
 /**
- * 标准化 getLyric 的返回值。
- *
- * - lines 校验降级；romanization 只接受字符串
- * - 结构化歌词有效时，非字符串的顶层 rawLrc / translation 丢掉，不让一段无效文本拖垮整首歌词
- * - 没有结构化歌词时 rawLrc / translation 原样透传，行级路径的行为与以前一致
- */
-export function normalizeLyricSource(result: any): ILyric.ILyricSource {
-    const lines = normalizeLyricLines(result.lines);
-    const topLevel = (value: any) => (lines && typeof value !== 'string' ? undefined : value);
-
-    return {
-        lrc: result.lrc,
-        rawLrc: topLevel(result.rawLrc),
-        translation: topLevel(result.translation),
-        romanization: typeof result.romanization === 'string' ? result.romanization : undefined,
-        lines,
-    };
-}
-
-/**
  * 校验插件返回的 lines。
  * 返回 undefined 表示放弃结构化歌词，调用方走 rawLrc / translation / romanization 的旧路径。
+ * 读插件对象时抛出的错误不在这里处理，见 normalizeLyricSource。
  */
 export function normalizeLyricLines(lines: unknown): ILyric.ILyricLine[] | undefined {
-    if (!Array.isArray(lines) || lines.length > MAX_LINES) return undefined;
+    if (!Array.isArray(lines)) return undefined;
+    const count: unknown = lines.length;
+    if (typeof count !== 'number' || count > MAX_LINES) return undefined;
 
+    const budget: ISegmentBudget = { used: 0 };
     const result: ILyric.ILyricLine[] = [];
-    for (const raw of lines) {
-        const line = normalizeLine(raw);
+    for (let i = 0; i < count; ++i) {
+        const line = normalizeLine(lines[i], budget);
         if (line) result.push(line);
     }
     if (result.length === 0) return undefined;
 
+    // 片段总数超出预算：全部文本降级为字符串，只保留行级时间
+    if (budget.used > MAX_TOTAL_SEGMENTS) {
+        for (const line of result) {
+            line.original = toPlainText(line.original);
+            if (line.translation !== undefined) line.translation = toPlainText(line.translation);
+            if (line.romanization !== undefined) {
+                line.romanization = toPlainText(line.romanization);
+            }
+        }
+    }
+
     // 稳定排序：start 相同保持插件给的顺序
     return result.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * 标准化 getLyric 的返回值。
+ *
+ * - lines 校验降级，处理中抛错（属性 getter、Proxy 等）就当作没有 lines；
+ *   romanization 只接受字符串，读取抛错当作没有
+ * - 结构化歌词有效时，返回值全部是这里新建的纯数据：顶层 lrc / rawLrc / translation
+ *   不是字符串或读取抛错就丢掉，不让一段无效文本拖垮整首歌词，也保证结果能过 IPC
+ * - 没有结构化歌词时 lrc / rawLrc / translation 原样透传，行级路径的行为与以前一致
+ *   （读这些字段时抛错照旧向外抛，由调用方当作取词失败）
+ */
+export function normalizeLyricSource(result: any): ILyric.ILyricSource {
+    let lines: ILyric.ILyricLine[] | undefined;
+    try {
+        lines = normalizeLyricLines(result.lines);
+    } catch {
+        lines = undefined;
+    }
+    /** 只要字符串；读不到或读取抛错都当作没有 */
+    const readString = (key: string): string | undefined => {
+        try {
+            const value: unknown = result[key];
+            return typeof value === 'string' ? value : undefined;
+        } catch {
+            return undefined;
+        }
+    };
+    const topLevel = (key: string) => (lines ? readString(key) : result[key]);
+
+    return {
+        lrc: topLevel('lrc'),
+        rawLrc: topLevel('rawLrc'),
+        translation: topLevel('translation'),
+        romanization: readString('romanization'),
+        lines,
+    };
 }

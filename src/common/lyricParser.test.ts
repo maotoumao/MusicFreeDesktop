@@ -408,3 +408,84 @@ describe('LyricParser: exporting structured lyrics', () => {
         assert.deepStrictEqual(pick(back, 'lrc'), ['first second', 'a b']);
     });
 });
+
+describe('LyricParser: extreme structured input', () => {
+    const wellFormed = /^\[\d{2,4}:\d{2}\.\d{2}\]$/;
+
+    it('never writes a malformed timestamp', () => {
+        for (const ms of [NaN, -1, -Infinity, Infinity, 1e308, Number.MAX_VALUE, 1e21, 2 ** 53]) {
+            assert.match(formatLrcTimestamp(ms), wellFormed, String(ms));
+        }
+        assert.equal(formatLrcTimestamp(NaN), '[00:00.00]');
+        assert.equal(formatLrcTimestamp(-5), '[00:00.00]');
+        assert.equal(formatLrcTimestamp(Infinity), '[5999:59.99]');
+        assert.equal(formatLrcTimestamp(359999990), '[5999:59.99]');
+        assert.equal(formatLrcTimestamp(359999980), '[5999:59.98]');
+
+        const parser = structured([L(0, 'a'), L(1e15, 'b'), L(Number.MAX_VALUE, 'c')]);
+        const rows = parser.toString().split('\r\n');
+        assert.deepStrictEqual(rows, ['[00:00.00] a', '[5999:59.99] b', '[5999:59.99] c']);
+        assert.equal(parser.getPosition(10)?.lrc, 'a');
+        assert.equal(parser.getPosition(Number.MAX_VALUE)?.lrc, 'c');
+    });
+
+    it('ignores top-level time tags that overflow', () => {
+        const parser = structured([L(1000, 'A'), L(2000, 'B')], {
+            translation: `[${'9'.repeat(400)}:00.00]溢出\n[00:02.00]乙`,
+        });
+        assert.deepStrictEqual(pick(parser, 'translation'), [undefined, '乙']);
+    });
+
+    it('finds the current line among thousands of background lines', () => {
+        // 每 500 行才有一行主唱，其余全是背景行
+        const lines = Array.from({ length: 3000 }, (_, i) =>
+            L(i * 100, `l${i}`, i % 500 === 0 ? {} : { isBackground: true }),
+        );
+        const parser = structured(lines);
+        const expected = (seconds: number) => {
+            let found: string | null = null;
+            for (const line of lines) {
+                if (line.start / 1000 > seconds) break;
+                if (!line.isBackground) found = line.original as string;
+            }
+            return found;
+        };
+        for (let seconds = -1; seconds < 310; seconds += 0.37) {
+            assert.equal(parser.getPosition(seconds)?.lrc ?? null, expected(seconds));
+        }
+
+        // 第一行就是背景行：主唱开始前没有当前行
+        const lateMain = structured([
+            L(0, 'bg', { isBackground: true }),
+            L(100, 'bg', { isBackground: true }),
+            L(5000, 'main'),
+        ]);
+        assert.equal(lateMain.getPosition(3), null);
+        assert.equal(lateMain.getPosition(5)?.lrc, 'main');
+
+        const started = Date.now();
+        for (let i = 0; i < 200000; ++i) parser.getPosition((i % 3000) / 10);
+        assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+    });
+
+    it('stays fast when nothing can be matched', () => {
+        // 3000 行、3000 条顶层行，全部差 301 ms 以上：每一行都要扫完整个窗口
+        const n = 3000;
+        const tag = (ms: number) =>
+            `[${String(Math.floor(ms / 60000)).padStart(2, '0')}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}]`;
+        const started = Date.now();
+        const parser = structured(
+            Array.from({ length: n }, (_, i) => L(i * 1000, `l${i}`)),
+            {
+                translation: Array.from(
+                    { length: n },
+                    (_, i) => `${tag(i * 1000 + 500)}t${i}`,
+                ).join('\n'),
+                romanization: Array.from({ length: n }, (_, i) => `r${i}`).join('\n'),
+            },
+        );
+        assert.equal(parser.hasTranslation, false);
+        assert.equal(pick(parser, 'romanization').filter(Boolean).length, n);
+        assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+    });
+});

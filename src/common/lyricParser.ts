@@ -58,6 +58,11 @@ export default class LyricParser {
 
     private meta: LyricMeta;
     private lrcItems: Array<IParsedLrcItem>;
+    /**
+     * 结构化歌词用：下标 i → 不晚于 i 的最后一个非背景行的下标（没有为 -1）。
+     * 预先算好，getPosition 不必每次往回跳过背景行，保持 O(log n)
+     */
+    private lastMainIndex?: number[];
 
     get musicItem() {
         return this._musicItem;
@@ -80,6 +85,11 @@ export default class LyricParser {
             );
             this.hasTranslation = this.lrcItems.some((item) => !!item.translation);
             this.hasRomanization = this.lrcItems.some((item) => !!item.romanization);
+            let lastMain = -1;
+            this.lastMainIndex = this.lrcItems.map((item, i) => {
+                if (!item.isBackground) lastMain = i;
+                return lastMain;
+            });
             return;
         }
 
@@ -123,10 +133,7 @@ export default class LyricParser {
             }
         }
         // 背景行不抢当前行；行的 end 不参与判断，重叠或有间隙时上一行都留到下一行开始
-        while (hi >= 0 && items[hi].isBackground) {
-            --hi;
-        }
-        return items[hi] ?? null;
+        return items[this.lastMainIndex ? this.lastMainIndex[hi] : hi] ?? null;
     }
 
     /** current 之后的下一个非背景行；没有 current 时返回第一个非背景行 */

@@ -40,7 +40,9 @@ function parseTopLevel(text: string, parseTime: ParseTime): ITopLevelLyric {
         if (!leading) continue;
         const content = rawRow.slice(leading[0].length).trim();
         for (const tag of leading[1].match(TIME_TAG) ?? []) {
-            rows.push({ ms: Math.round(parseTime(tag) * 1000), text: content });
+            const ms = Math.round(parseTime(tag) * 1000);
+            // 位数多到溢出的时间标签不可能配上任何行
+            if (Number.isFinite(ms)) rows.push({ ms, text: content });
         }
     }
 
@@ -159,9 +161,12 @@ export function buildStructuredItems(
     return items;
 }
 
-/** 整数毫秒 → [mm:ss.xx]，舍入到百分之一秒 */
+/** 导出时间戳的上限 [5999:59.99]（约 100 小时）；更大的值按它写，不会出现指数记法 */
+const MAX_LRC_MS = 5999 * 60000 + 59990;
+
+/** 整数毫秒 → [mm:ss.xx]，舍入到百分之一秒。NaN、负数按 0 写，超大值按上限写 */
 export function formatLrcTimestamp(ms: number): string {
-    const totalCs = Math.round(ms / 10);
+    const totalCs = Math.round((ms > 0 ? Math.min(ms, MAX_LRC_MS) : 0) / 10);
     const min = Math.floor(totalCs / 6000);
     const sec = Math.floor((totalCs % 6000) / 100);
     const cs = totalCs % 100;

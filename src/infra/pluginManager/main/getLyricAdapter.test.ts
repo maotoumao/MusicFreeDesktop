@@ -135,6 +135,44 @@ describe('getLyricAdapter: structured lyrics', () => {
     });
 });
 
+describe('getLyricAdapter: hostile plugin results', () => {
+    const throwing = (key: string, base: Record<string, unknown> = {}) =>
+        Object.defineProperty({ ...base }, key, {
+            enumerable: true,
+            get() {
+                throw new Error(`getter ${key}`);
+            },
+        });
+
+    it('falls back to the line-level lyric when lines cannot be read', async () => {
+        const out = await run(plugin(throwing('lines', { rawLrc: 'r', translation: 't' })));
+        assert.deepStrictEqual(out, { rawLrc: 'r', translation: 't' });
+    });
+
+    it('reports no lyric instead of throwing when the line-level fields cannot be read', async () => {
+        assert.equal(await run(plugin(throwing('rawLrc'))), null);
+        // 关联歌词取词失败后继续走自己的歌词
+        const meta = fakeMeta({ musicItem: linked });
+        assert.equal(await run(plugin(throwing('rawLrc')), meta), null);
+        assert.deepStrictEqual(meta.state.writes, []);
+    });
+
+    it('returns data that can be cloned across IPC for a cyclic structured result', async () => {
+        const result: any = { lines: [{ start: 0, original: 'a' }], rawLrc: () => {} };
+        result.self = result;
+        result.lines[0].parent = result;
+        const out = await getLyricAdapter(
+            { musicItem: song },
+            plugin(result),
+            fakeMeta().provider,
+            noRawItem,
+        );
+        assert.deepStrictEqual(strip(structuredClone(out)), {
+            lines: [{ start: 0, original: 'a' }],
+        });
+    });
+});
+
 describe('getLyricAdapter: lrc url fallback', () => {
     it('keeps the romanization returned along with the url', async () => {
         const get = mock.method(axios, 'get', async () => ({ data: '[00:01.00]remote' }));

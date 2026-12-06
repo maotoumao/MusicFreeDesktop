@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'vm';
 import { normalizeLyricLines, normalizeLyricSource } from './normalizeLyricLines';
 
 /** 构造一行插件返回的原始数据 */
@@ -279,5 +280,267 @@ describe('normalizeLyricSource', () => {
         const kept = normalizeLyricSource({ rawLrc: 'r', translation: 't', lines: [L(0, 'a')] });
         assert.equal(kept.rawLrc, 'r');
         assert.equal(kept.translation, 't');
+    });
+});
+
+describe('normalizeLyricLines: untrusted plugin data', () => {
+    /** base 的副本，外加读取就抛错的属性 keys */
+    const throwing = (keys: string | string[], base: Record<string, unknown> = {}) => {
+        const target = { ...base };
+        for (const key of [keys].flat()) {
+            Object.defineProperty(target, key, {
+                enumerable: true,
+                get() {
+                    throw new Error(`getter ${key}`);
+                },
+            });
+        }
+        return target;
+    };
+
+    it('falls back to the line-level fields when reading lines throws', () => {
+        const badLines = [
+            [L(0, 'ok'), throwing('start', { original: 'x' })],
+            [L(0, 'ok'), throwing('original', { start: 1 })],
+            [L(0, 'ok'), throwing('isBackground', L(1, 'x'))],
+            [L(0, [{ start: 0, text: 'a' }, throwing('text', { start: 1 })])],
+            [L(0, [throwing('start', { text: 'a' })])],
+            new Proxy([L(0, 'ok')], {
+                get(target, key, receiver) {
+                    if (key === '0') throw new Error('proxy');
+                    return Reflect.get(target, key, receiver);
+                },
+            }),
+        ];
+        for (const lines of badLines) {
+            assert.throws(() => normalizeLyricLines(lines));
+            assert.deepStrictEqual(normalizeLyricSource({ rawLrc: 'r', translation: 't', lines }), {
+                lrc: undefined,
+                rawLrc: 'r',
+                translation: 't',
+                romanization: undefined,
+                lines: undefined,
+            });
+        }
+        // lines 这个属性本身读取就抛
+        const source = normalizeLyricSource(throwing('lines', { rawLrc: 'r' }));
+        assert.equal(source.rawLrc, 'r');
+        assert.equal(source.lines, undefined);
+    });
+
+    it('keeps valid lines when a top-level field throws, and never lets romanization throw', () => {
+        const lines = [L(0, 'a')];
+        const out = normalizeLyricSource(
+            throwing(['lrc', 'rawLrc', 'translation', 'romanization'], { lines }),
+        );
+        assert.deepStrictEqual(out, {
+            lrc: undefined,
+            rawLrc: undefined,
+            translation: undefined,
+            romanization: undefined,
+            lines: [{ start: 0, original: 'a' }],
+        });
+
+        assert.equal(normalizeLyricSource(throwing('romanization', { rawLrc: 'r' })).rawLrc, 'r');
+        // 行级路径读 rawLrc 抛错：照旧向外抛，由调用方当作取词失败
+        assert.throws(() => normalizeLyricSource(throwing('rawLrc')));
+    });
+
+    it('returns plain data that survives IPC even for cyclic or exotic input', () => {
+        const line: any = L(1000, [{ start: 1000, text: 'A' }], { voice: 'v' });
+        line.self = line;
+        line.fn = () => {};
+        line.original[0].parent = line;
+        const lines: any[] = [line];
+        lines.push(lines); // 数组里放自己
+        const source: any = { lines, lrc: () => {}, rawLrc: { toString: () => 'x' } };
+        source.self = source;
+
+        const out = normalizeLyricSource(source);
+        assert.deepStrictEqual(out, {
+            lrc: undefined,
+            rawLrc: undefined,
+            translation: undefined,
+            romanization: undefined,
+            lines: [{ start: 1000, original: [{ start: 1000, text: 'A' }], voice: 'v' }],
+        });
+        assert.deepStrictEqual(structuredClone(out), out);
+        assert.doesNotThrow(() => JSON.stringify(out));
+        // 输出不引用插件的对象
+        assert.notEqual(out.lines![0], line);
+        assert.notEqual((out.lines![0].original as ILyric.ILyricSegment[])[0], line.original[0]);
+    });
+
+    it('handles objects created in another realm', () => {
+        const fromSandbox = vm.runInNewContext(`({
+            romanization: '[00:01.00]ro',
+            lines: [
+                { start: 1000, end: 2000, original: [{ start: 1000, end: 1500, text: 'A' }] },
+                { start: 500, original: 'B', isBackground: true },
+            ],
+        })`);
+        const out = normalizeLyricSource(fromSandbox);
+        assert.deepStrictEqual(structuredClone(out.lines), [
+            { start: 500, original: 'B', isBackground: true },
+            { start: 1000, original: [{ start: 1000, text: 'A', end: 1500 }], end: 2000 },
+        ]);
+        assert.equal(Object.getPrototypeOf(out.lines![0]), Object.prototype);
+        assert.equal(out.romanization, '[00:01.00]ro');
+    });
+
+    it('does not recurse into deeply nested values', () => {
+        let nested: any = 'leaf';
+        for (let i = 0; i < 100000; ++i) nested = [nested];
+        let chain: any = { text: 'x', start: 0 };
+        for (let i = 0; i < 100000; ++i) chain = { text: chain, start: 0, original: chain };
+
+        const out = normalizeLyricLines([
+            L(0, nested),
+            L(1, [chain]),
+            L(2, 'ok', { translation: nested, romanization: [nested] }),
+        ]);
+        assert.deepStrictEqual(out, [{ start: 2, original: 'ok' }]);
+    });
+
+    it('reads lengths once and never uses the plugin-provided iterator', () => {
+        const endless: any[] = [L(0, 'a'), L(1, 'b')];
+        endless[Symbol.iterator] = function* forever() {
+            for (;;) yield L(0, 'x');
+        } as any;
+        const segments: any[] = [{ start: 0, text: 'a' }];
+        segments[Symbol.iterator] = endless[Symbol.iterator];
+        assert.deepStrictEqual(normalizeLyricLines(endless), [
+            { start: 0, original: 'a' },
+            { start: 1, original: 'b' },
+        ]);
+        assert.deepStrictEqual(normalizeLyricLines([L(0, segments)]), [
+            { start: 0, original: [{ start: 0, text: 'a' }] },
+        ]);
+
+        // 声称有天文数字个元素的 Proxy：按长度上限直接放弃，不去遍历
+        const huge = new Proxy([L(0, 'a')], {
+            get: (target, key, receiver) =>
+                key === 'length' ? Number.MAX_SAFE_INTEGER : Reflect.get(target, key, receiver),
+        });
+        assert.equal(normalizeLyricLines(huge), undefined);
+        const badLength = new Proxy([L(0, 'a')], {
+            get: (target, key, receiver) =>
+                key === 'length' ? 'many' : Reflect.get(target, key, receiver),
+        });
+        assert.equal(normalizeLyricLines(badLength), undefined);
+    });
+
+    it('handles NaN, Infinity, -0 and huge timestamps per the validation table', () => {
+        const out = normalizeLyricLines([
+            L(NaN, 'nan'),
+            L(Infinity, 'inf'),
+            L(-Infinity, '-inf'),
+            L(-1e308, 'neg huge'),
+            L(-0, 'minus zero', { end: -0 }),
+            L(Number.MAX_VALUE, 'max', { end: Infinity }),
+            L(1e308, [{ start: 1e308, end: Number.MAX_VALUE, text: 'huge seg' }]),
+            L(5, [{ start: NaN, text: 'a' }]),
+            L(6, [{ start: Infinity, text: 'b' }]),
+            L(7, [{ start: 7, end: -Infinity, text: 'c' }]),
+            L(8, 'd', { end: -Infinity }),
+        ])!;
+        assert.deepStrictEqual(
+            out.map((line) => line.original),
+            [
+                'minus zero',
+                'a',
+                'b',
+                [{ start: 7, text: 'c' }],
+                'd',
+                [{ start: 1e308, text: 'huge seg', end: Number.MAX_VALUE }],
+                'max',
+            ],
+        );
+        // -0 归成 0，序列化前后一致
+        assert.ok(Object.is(out[0].start, 0));
+        assert.ok(Object.is(out[0].end, 0));
+        assert.equal(out[6].start, Number.MAX_VALUE);
+        assert.equal('end' in out[6], false);
+        assert.equal('end' in out[4], false);
+        for (const line of out) assert.ok(Number.isFinite(line.start));
+    });
+
+    it('drops texts longer than 1000 characters and voices longer than 100', () => {
+        const out = normalizeLyricLines([
+            L(0, 'x'.repeat(1001)),
+            L(1, 'x'.repeat(1000)),
+            L(2, [
+                { start: 2, text: 'y'.repeat(600) },
+                { start: 3, text: 'y'.repeat(401) },
+            ]),
+            L(3, [
+                { start: 3, text: 'z'.repeat(600) },
+                { start: 4, text: 'z'.repeat(400) },
+            ]),
+            L(4, 'ok', {
+                translation: 't'.repeat(5000),
+                romanization: [{ start: 4, text: 'r'.repeat(5000) }],
+                voice: 'v'.repeat(101),
+            }),
+            L(5, 'ok2', { voice: 'v'.repeat(100) }),
+        ])!;
+        assert.deepStrictEqual(
+            out.map((line) => line.start),
+            [1, 3, 4, 5],
+        );
+        assert.equal((out[0].original as string).length, 1000);
+        assert.equal((out[1].original as ILyric.ILyricSegment[]).length, 2);
+        assert.deepStrictEqual(out[2], { start: 4, original: 'ok' });
+        assert.equal(out[3].voice?.length, 100);
+    });
+
+    it('degrades every text to a string once the song exceeds 20000 segments', () => {
+        const segs = (n: number, start: number) =>
+            Array.from({ length: n }, (_, i) => ({ start: start + i, text: 'a' }));
+        const song = (lineCount: number, perLine: number, extra = 0) => {
+            const lines: any[] = Array.from({ length: lineCount }, (_, i) =>
+                L(i * 1000, segs(perLine, i * 1000)),
+            );
+            if (extra)
+                lines.push(
+                    L(lineCount * 1000, 'tail', { translation: segs(extra, lineCount * 1000) }),
+                );
+            return normalizeLyricLines(lines)!;
+        };
+        const isTimed = (text: unknown) => Array.isArray(text);
+
+        // 恰好 20000：保留
+        const atLimit = song(100, 200);
+        assert.ok(atLimit.every((line) => isTimed(line.original)));
+
+        // 20001（多出来的一个在译文里，三类文本共用一个预算）：全部降级，行级信息保留
+        const over = song(100, 200, 1);
+        assert.equal(over.length, 101);
+        assert.ok(over.every((line) => !isTimed(line.original) && !isTimed(line.translation)));
+        assert.equal(over[0].original, 'a'.repeat(200));
+        assert.equal(over[100].translation, 'a');
+        assert.deepStrictEqual(
+            over.slice(0, 3).map((line) => line.start),
+            [0, 1000, 2000],
+        );
+
+        // 最坏体量：3000 行 × 3 类 × 300 片段，输出不含任何片段数组
+        const worst = normalizeLyricLines(
+            Array.from({ length: 3000 }, (_, i) =>
+                L(i * 1000, segs(300, i * 1000), {
+                    translation: segs(300, i * 1000),
+                    romanization: segs(300, i * 1000),
+                }),
+            ),
+        )!;
+        assert.equal(worst.length, 3000);
+        assert.ok(
+            worst.every(
+                (line) =>
+                    typeof line.original === 'string' &&
+                    typeof line.translation === 'string' &&
+                    typeof line.romanization === 'string',
+            ),
+        );
     });
 });
