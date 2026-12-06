@@ -22,7 +22,7 @@ run-name: 发布构建 ${{ inputs.run_id }}
 #     由发版 bot 开 PR 合入 master。
 #   - 下载地址第一位是官网下载页（仓库变量 DOWNLOAD_PAGE_URL，默认 https://musicfree.catcat.work/download），
 #     App 会直接打开它：校验时要求当场可达，下载页上线前不要发正式版。
-#   - 正式版必须带齐 10 个安装包（见 DISTRIBUTION.md），下载页按此推荐。
+#   - 正式版必须带齐 11 个安装包（见 DISTRIBUTION.md），下载页按此推荐。
 #   - 草稿不同步，也不能填额外下载地址（草稿转正时拿不到这些输入）；草稿在网页上发布后从 master 手动运行 Sync R2。
 on:
     workflow_call:
@@ -258,10 +258,11 @@ jobs:
                       exit 1
                     fi
                   done
-                  # 正式版要带齐全部安装包，下载页与 latest.json 都按这 10 个推荐（Sync R2 也会再校验一次）
+                  # 正式版要带齐全部安装包，下载页与 latest.json 都按这 11 个推荐（Sync R2 也会再校验一次）
                   if [ "$PRERELEASE" != "true" ]; then
                     for suffix in win32-x64-setup.exe win32-x64-portable.zip win32-x64-legacy-setup.exe win32-x64-legacy-portable.zip \
-                                  darwin-x64.dmg darwin-arm64.dmg linux-amd64.deb linux-arm64.deb linux-amd64.rpm linux-arm64.rpm; do
+                                  darwin-x64.dmg darwin-arm64.dmg darwin-x64-legacy.dmg \
+                                  linux-amd64.deb linux-arm64.deb linux-amd64.rpm linux-arm64.rpm; do
                       if [ ! -f "dist/MusicFree-${VERSION}-${suffix}" ]; then
                         echo "::error::Stable releases need MusicFree-${VERSION}-${suffix}."
                         exit 1

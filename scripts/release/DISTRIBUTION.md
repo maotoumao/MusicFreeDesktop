@@ -162,13 +162,14 @@ Build、Publish Release、Sync R2 的 shell 正则与脚本的 `versionFromTag` 
 | desktop | `MusicFree-<ver>-win32-x64-legacy-portable.zip` | windows | x64 | legacy-portable |
 | desktop | `MusicFree-<ver>-darwin-x64.dmg` | macos | x64 | dmg |
 | desktop | `MusicFree-<ver>-darwin-arm64.dmg` | macos | arm64 | dmg |
+| desktop | `MusicFree-<ver>-darwin-x64-legacy.dmg` | macos | x64 | legacy-dmg |
 | desktop | `MusicFree-<ver>-linux-amd64.deb` | linux | x64 | deb |
 | desktop | `MusicFree-<ver>-linux-arm64.deb` | linux | arm64 | deb |
 | desktop | `MusicFree-<ver>-linux-amd64.rpm` | linux | x64 | rpm |
 | desktop | `MusicFree-<ver>-linux-arm64.rpm` | linux | arm64 | rpm |
 
 不匹配上表的附件（如 `SHA256SUMS.txt`）照常上传到 R2，但不写进 `files`。
-`legacy-*` 是给 Windows 7 / 8 / 8.1 用的旧版 Electron 构建。
+`legacy-*` 是旧版 Electron（22）构建：Windows 的给 Windows 7 / 8 / 8.1，macOS 的给 macOS 10.13～12（只有 x64）。
 
 ## 读取方
 
