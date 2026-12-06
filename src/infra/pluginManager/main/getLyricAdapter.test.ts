@@ -135,6 +135,46 @@ describe('getLyricAdapter: structured lyrics', () => {
     });
 });
 
+describe('getLyricAdapter: cached associated lyrics', () => {
+    it('validates cached lines again and ignores them when invalid', async () => {
+        const corrupted = [
+            [{ start: -1, original: 'x' }],
+            [{ start: 0 }],
+            'not an array',
+            { length: 1, 0: { start: 0, original: 'x' } },
+        ];
+        for (const lines of corrupted) {
+            // 还有 rawLrc：退回行级歌词，不带坏掉的 lines
+            const withRaw = fakeMeta({ musicItem: linked, rawLrc: 'c', translation: 'ct', lines });
+            assert.deepStrictEqual(await run(neverCalled, withRaw), {
+                rawLrc: 'c',
+                translation: 'ct',
+            });
+            // 只有坏掉的 lines：当作没有缓存，重新向插件取
+            const onlyLines = fakeMeta({ musicItem: linked, lines });
+            assert.deepStrictEqual(await run(plugin({ rawLrc: 'fresh' }), onlyLines), {
+                rawLrc: 'fresh',
+            });
+        }
+    });
+
+    it('normalizes cached lines on the way out', async () => {
+        const meta = fakeMeta({
+            musicItem: linked,
+            lines: [
+                { start: 2000.4, original: 'b', junk: 1 },
+                { start: 1000, original: [{ start: 1000, text: 'a' }], isBackground: true },
+            ],
+        });
+        assert.deepStrictEqual(await run(neverCalled, meta), {
+            lines: [
+                { start: 1000, original: [{ start: 1000, text: 'a' }], isBackground: true },
+                { start: 2000, original: 'b' },
+            ],
+        });
+    });
+});
+
 describe('getLyricAdapter: hostile plugin results', () => {
     const throwing = (key: string, base: Record<string, unknown> = {}) =>
         Object.defineProperty({ ...base }, key, {

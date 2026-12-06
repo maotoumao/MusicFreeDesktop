@@ -10,6 +10,12 @@ import type { IParsedLrcItem, IParsedLrcSegment } from './lyricParser';
 /** 顶层字符串与结构化行按时间配对时允许的最大差值（ms） */
 const MERGE_TOLERANCE_MS = 300;
 
+/**
+ * 一首结构化歌词的文字总量上限（原文 + 译文 + 音译，字符数）。
+ * 校验时超出就放弃 lines；合并顶层译文 / 音译时，配进去的文字也计入，超出后该角色停止合并
+ */
+export const MAX_LYRIC_TEXT_LENGTH = 300000;
+
 /** 行首的标准 LRC 时间标签（可连续多个）：[mm:ss]、[mm:ss.xx]、[hh:mm:ss.xx] */
 const LEADING_TIME_TAGS = /^\s*((?:\[\d+(?::\d+){1,2}(?:\.\d+)?\]\s*)+)/;
 const TIME_TAG = /\[[\d:.]+\]/g;
@@ -21,7 +27,10 @@ type ParseTime = (tag: string) => number;
 
 /** 顶层译文 / 音译解析后的结果 */
 interface ITopLevelLyric {
-    /** 是否带时间轴；纯文本为 false，此时 rows 按原行序排列、ms 无意义 */
+    /**
+     * 是否带时间轴（见到过行首时间标签）；纯文本为 false，此时 rows 按原行序排列、ms 无意义。
+     * 时间标签全部溢出时仍是 true、rows 为空：配不上任何行，而不是退化成按序号配
+     */
     timed: boolean;
     rows: Array<{ ms: number; text: string }>;
 }
@@ -35,18 +44,20 @@ function parseTopLevel(text: string, parseTime: ParseTime): ITopLevelLyric {
     const rawRows = text.trim().split(/\r?\n/);
 
     const rows: Array<{ ms: number; text: string }> = [];
+    let timed = false;
     for (const rawRow of rawRows) {
         const leading = rawRow.match(LEADING_TIME_TAGS);
         if (!leading) continue;
+        timed = true;
         const content = rawRow.slice(leading[0].length).trim();
         for (const tag of leading[1].match(TIME_TAG) ?? []) {
             const ms = Math.round(parseTime(tag) * 1000);
-            // 位数多到溢出的时间标签不可能配上任何行
-            if (Number.isFinite(ms)) rows.push({ ms, text: content });
+            // 溢出的时间标签不可能配上任何行
+            if (Number.isSafeInteger(ms)) rows.push({ ms, text: content });
         }
     }
 
-    if (rows.length === 0) {
+    if (!timed) {
         return { timed: false, rows: rawRows.map((row) => ({ ms: 0, text: row.trim() })) };
     }
     return { timed: true, rows: rows.sort((a, b) => a.ms - b.ms) };
@@ -100,15 +111,23 @@ function mergeTopLevel(
     items: IParsedLrcItem[],
     role: LyricRole,
     topLevel: ITopLevelLyric,
+    budget: { left: number },
 ): void {
     const targets = items.filter((item) => !item.isBackground);
+    /** 把文字配给一行并计入文字总量；放不下时返回 false，这个角色到此为止 */
+    const assign = (item: IParsedLrcItem, text: string): boolean => {
+        if (text.length > budget.left) return false;
+        budget.left -= text.length;
+        item[role] = text;
+        return true;
+    };
 
     // 纯文本：按行序号逐行配
     if (!topLevel.timed) {
-        targets.forEach((item, i) => {
-            const text = topLevel.rows[i]?.text;
-            if (text) item[role] = text;
-        });
+        for (let i = 0; i < targets.length && i < topLevel.rows.length; ++i) {
+            const text = topLevel.rows[i].text;
+            if (text && !assign(targets[i], text)) return;
+        }
         return;
     }
 
@@ -126,14 +145,16 @@ function mergeTopLevel(
     };
 
     let pending = targets;
-    for (let diff = 0; diff <= MERGE_TOLERANCE_MS && pending.length > 0; ++diff) {
+    let full = false;
+    for (let diff = 0; diff <= MERGE_TOLERANCE_MS && pending.length > 0 && !full; ++diff) {
         pending = pending.filter((item) => {
+            if (full) return true;
             const ms = Math.round(lines[item.index].start);
             // 差值相同时，时间靠前的顶层行优先
             const text = take(ms - diff) ?? (diff > 0 ? take(ms + diff) : undefined);
             if (text === undefined) return true;
-            item[role] = text;
-            return false;
+            full = !assign(item, text);
+            return full;
         });
     }
 }
@@ -151,11 +172,18 @@ export function buildStructuredItems(
 ): IParsedLrcItem[] {
     const items = lines.map(toItem);
 
+    // 文字总量的余量：行内已有的文字先占掉
+    const budget = { left: MAX_LYRIC_TEXT_LENGTH };
+    for (const item of items) {
+        budget.left -=
+            item.lrc.length + (item.translation?.length ?? 0) + (item.romanization?.length ?? 0);
+    }
+
     for (const role of ['translation', 'romanization'] as const) {
         const text = topLevel[role];
         if (typeof text !== 'string' || !text.trim()) continue;
         if (lines.some((line) => line[role] !== undefined)) continue;
-        mergeTopLevel(lines, items, role, parseTopLevel(text, parseTime));
+        mergeTopLevel(lines, items, role, parseTopLevel(text, parseTime), budget);
     }
 
     return items;
@@ -172,4 +200,22 @@ export function formatLrcTimestamp(ms: number): string {
     const cs = totalCs % 100;
     const pad = (n: number) => n.toString().padStart(2, '0');
     return `[${pad(min)}:${pad(sec)}.${pad(cs)}]`;
+}
+
+/**
+ * 把文字里的换行连同两侧的空白折叠成一个空格。
+ * 先按换行切开再逐段去空白，耗时与长度成正比（用一条正则替换会在长串空白上反复回溯）
+ */
+export function foldLineBreaks(text: string): string {
+    const parts = text.split(/[\r\n]+/);
+    if (parts.length === 1) return text;
+
+    const last = parts.length - 1;
+    const folded = [parts[0].trimEnd()];
+    for (let i = 1; i < last; ++i) {
+        const part = parts[i].trim();
+        if (part) folded.push(part);
+    }
+    folded.push(parts[last].trimStart());
+    return folded.join(' ');
 }

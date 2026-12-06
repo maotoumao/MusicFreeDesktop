@@ -434,6 +434,107 @@ describe('LyricParser: extreme structured input', () => {
             translation: `[${'9'.repeat(400)}:00.00]溢出\n[00:02.00]乙`,
         });
         assert.deepStrictEqual(pick(parser, 'translation'), [undefined, '乙']);
+
+        // 全部溢出：仍是带时间轴的文本，配不上任何行，不退化成按序号配
+        const allOverflow = structured([L(1000, 'A'), L(2000, 'B')], {
+            translation: `[${'9'.repeat(400)}:00.00]甲\n[${'9'.repeat(17)}:00.00]乙`,
+        });
+        assert.deepStrictEqual(pick(allOverflow, 'translation'), [undefined, undefined]);
+        assert.equal(allOverflow.hasTranslation, false);
+    });
+
+    it('folds long runs of whitespace around line breaks in linear time', () => {
+        const blank = ' '.repeat(996);
+        // 没有换行的长空白：原样保留；有换行的：两侧空白连同换行折叠成一个空格
+        const lines = Array.from({ length: 3000 }, (_, i) =>
+            L(
+                i * 1000,
+                i % 2 === 0 ? `a${blank}b` : `a${blank.slice(0, 400)}\n${blank.slice(0, 400)}b`,
+            ),
+        );
+        const started = Date.now();
+        const rows = structured(lines).toString().split('\r\n');
+        const elapsed = Date.now() - started;
+
+        assert.equal(rows.length, 3000);
+        assert.equal(rows[0], `[00:00.00] a${blank}b`);
+        assert.equal(rows[1], '[00:01.00] a b');
+        assert.ok(rows.every((row, i) => row.endsWith(i % 2 === 0 ? `a${blank}b` : ' a b')));
+        // 回溯的正则在这组数据上要跑约 2 s；线性实现是几毫秒
+        assert.ok(elapsed < 500, `took ${elapsed} ms`);
+    });
+
+    it('folds line breaks the same way a single regex replace would', () => {
+        const samples = [
+            'a\nb',
+            'a \r\n\r\n b',
+            'a\n',
+            '\nb',
+            '\n',
+            ' \n ',
+            'a\n \n',
+            ' \n \nb',
+            'a \t\n\t \r \n b \n c',
+            'no break',
+            '  keeps outer spaces  ',
+            '  outer \n kept  ',
+            '',
+        ];
+        const parser = (text: string) => structured([L(0, 'x'), L(1000, text)]);
+        for (const text of samples) {
+            const expected = text.replace(/\s*[\r\n]+\s*/g, ' ');
+            assert.equal(
+                parser(text).toString().split('\r\n')[1],
+                `[00:01.00] ${expected}`,
+                JSON.stringify(text),
+            );
+        }
+    });
+
+    it('stops merging a role once the song would exceed 300000 characters', () => {
+        const text = 'y'.repeat(1000);
+        // 一条带 300 个时间标签的顶层行：不设限会被放大成 300 × 1000 字
+        const tag = (ms: number) =>
+            `[${String(Math.floor(ms / 60000)).padStart(2, '0')}:${((ms % 60000) / 1000).toFixed(2).padStart(5, '0')}]`;
+        const lines = Array.from({ length: 300 }, (_, i) => L(i * 1000, 'x'));
+        const amplified = structured(lines, {
+            translation: lines.map((line) => tag(line.start)).join('') + text,
+            romanization: lines.map(() => 'r').join('\n'),
+        });
+        // 行内已有 300 字，余量 299700：译文配进 299 行后停止
+        const translations = pick(amplified, 'translation');
+        assert.equal(translations.filter(Boolean).length, 299);
+        assert.equal(translations[299], undefined);
+        // 余量还剩 700：音译（每行 1 字）照常配满
+        assert.equal(pick(amplified, 'romanization').filter(Boolean).length, 300);
+
+        // 纯文本同理
+        const plain = structured(lines, { translation: lines.map(() => text).join('\n') });
+        assert.equal(pick(plain, 'translation').filter(Boolean).length, 299);
+    });
+
+    it('does not resume merging a role after a text failed to fit', () => {
+        // 行内文字 299990，余量 10：第一条放不下就停，后面放得下的短句也不再配
+        const full = [
+            ...Array.from({ length: 299 }, (_, i) => L(i * 1000, 'x'.repeat(1000))),
+            L(299000, 'x'.repeat(990)),
+        ];
+        const timed = structured(full, {
+            translation: `[00:00.00]${'y'.repeat(11)}\n[00:01.00]short`,
+            romanization: `${'r'.repeat(11)}\nshort`,
+        });
+        assert.equal(timed.hasTranslation, false);
+        assert.equal(timed.hasRomanization, false);
+
+        // 放得下的照常配，余量随之减少
+        const fits = structured(full, {
+            translation: '[00:00.00]12345\n[00:01.00]67890\n[00:02.00]x',
+        });
+        assert.deepStrictEqual(pick(fits, 'translation').slice(0, 3), [
+            '12345',
+            '67890',
+            undefined,
+        ]);
     });
 
     it('finds the current line among thousands of background lines', () => {

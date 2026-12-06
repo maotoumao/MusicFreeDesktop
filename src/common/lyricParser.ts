@@ -1,4 +1,4 @@
-import { buildStructuredItems, formatLrcTimestamp } from './structuredLyric';
+import { buildStructuredItems, foldLineBreaks, formatLrcTimestamp } from './structuredLyric';
 
 const metaReg = /\[(.+):(.+)\]/g;
 
@@ -166,8 +166,7 @@ export default class LyricParser {
                     const text = (type === 'raw' ? item.lrc : item.translation) ?? '';
                     if (!withTimestamp) return text;
                     // 行内换行折叠成空格，保证导出的每一行都带时间戳
-                    const oneLine = text.replace(/\s*[\r\n]+\s*/g, ' ');
-                    return `${formatLrcTimestamp(Math.round(item.time * 1000))} ${oneLine}`;
+                    return `${formatLrcTimestamp(Math.round(item.time * 1000))} ${foldLineBreaks(text)}`;
                 })
                 .join('\r\n');
         }

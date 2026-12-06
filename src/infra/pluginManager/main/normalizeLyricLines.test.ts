@@ -245,11 +245,40 @@ describe('normalizeLyricSource', () => {
             romanization: undefined,
             lines: undefined,
         });
-        // 行级路径不替旧插件纠正类型，行为与以前一致
-        const legacy = normalizeLyricSource({ rawLrc: 7, translation: 8, lines: 'x' });
+        // 没有 lines 键的旧插件：不替它纠正类型，行为与以前一致
+        const legacy = normalizeLyricSource({ rawLrc: 7, translation: 8, lrc: 9 });
         assert.equal(legacy.rawLrc, 7);
         assert.equal(legacy.translation, 8);
-        assert.equal(legacy.lines, undefined);
+        assert.equal(legacy.lrc, 9);
+    });
+
+    it('only accepts string top-level fields once the plugin returns a lines key', () => {
+        // lines 键存在但校验后无效：走行级路径，坏的顶层字段不能带过 IPC
+        const fn = () => {};
+        for (const lines of ['x', [], [{ start: -1, original: 'a' }], null, undefined]) {
+            assert.deepStrictEqual(
+                normalizeLyricSource({ lrc: 9, rawLrc: '[00:01.00]a', translation: fn, lines }),
+                {
+                    lrc: undefined,
+                    rawLrc: '[00:01.00]a',
+                    translation: undefined,
+                    romanization: undefined,
+                    lines: undefined,
+                },
+            );
+            const out = normalizeLyricSource({ rawLrc: { a: fn }, translation: {}, lines });
+            assert.equal(out.rawLrc, undefined);
+            assert.equal(out.translation, undefined);
+            assert.doesNotThrow(() => structuredClone(out));
+        }
+        // 插件返回的不是对象：没有 lines 键，也没有可读的字段
+        assert.deepStrictEqual(normalizeLyricSource('oops'), {
+            lrc: undefined,
+            rawLrc: undefined,
+            translation: undefined,
+            romanization: undefined,
+            lines: undefined,
+        });
     });
 
     it('validates lines and only accepts a string romanization', () => {
@@ -430,39 +459,111 @@ describe('normalizeLyricLines: untrusted plugin data', () => {
         assert.equal(normalizeLyricLines(badLength), undefined);
     });
 
-    it('handles NaN, Infinity, -0 and huge timestamps per the validation table', () => {
+    it('handles NaN, Infinity, -0 and out-of-range timestamps per the validation table', () => {
+        const MAX = Number.MAX_SAFE_INTEGER;
         const out = normalizeLyricLines([
             L(NaN, 'nan'),
             L(Infinity, 'inf'),
             L(-Infinity, '-inf'),
             L(-1e308, 'neg huge'),
+            L(1e308, 'beyond safe integers'),
+            L(MAX + 2, 'just beyond'),
             L(-0, 'minus zero', { end: -0 }),
-            L(Number.MAX_VALUE, 'max', { end: Infinity }),
-            L(1e308, [{ start: 1e308, end: Number.MAX_VALUE, text: 'huge seg' }]),
             L(5, [{ start: NaN, text: 'a' }]),
             L(6, [{ start: Infinity, text: 'b' }]),
             L(7, [{ start: 7, end: -Infinity, text: 'c' }]),
             L(8, 'd', { end: -Infinity }),
+            L(9, 'e', { end: 1e308 }),
+            L(10, [{ start: MAX + 2, text: 'f' }]),
+            L(11, [{ start: 11, end: 1e308, text: 'g' }]),
+            L(MAX, [{ start: MAX, end: MAX, text: 'max' }], { end: MAX }),
         ])!;
-        assert.deepStrictEqual(
-            out.map((line) => line.original),
-            [
-                'minus zero',
-                'a',
-                'b',
-                [{ start: 7, text: 'c' }],
-                'd',
-                [{ start: 1e308, text: 'huge seg', end: Number.MAX_VALUE }],
-                'max',
-            ],
-        );
+        assert.deepStrictEqual(out, [
+            { start: 0, original: 'minus zero', end: 0 },
+            { start: 5, original: 'a' },
+            { start: 6, original: 'b' },
+            { start: 7, original: [{ start: 7, text: 'c' }] },
+            { start: 8, original: 'd' },
+            { start: 9, original: 'e' },
+            { start: 10, original: 'f' },
+            { start: 11, original: [{ start: 11, text: 'g' }] },
+            { start: MAX, original: [{ start: MAX, text: 'max', end: MAX }], end: MAX },
+        ]);
         // -0 归成 0，序列化前后一致
         assert.ok(Object.is(out[0].start, 0));
         assert.ok(Object.is(out[0].end, 0));
-        assert.equal(out[6].start, Number.MAX_VALUE);
-        assert.equal('end' in out[6], false);
-        assert.equal('end' in out[4], false);
-        for (const line of out) assert.ok(Number.isFinite(line.start));
+    });
+
+    it('treats an array as invalid unless its length is an integer within the limit', () => {
+        const withLength = (length: unknown) =>
+            new Proxy([L(0, 'a')], {
+                get: (target, key, receiver) =>
+                    key === 'length' ? length : Reflect.get(target, key, receiver),
+            });
+        // 每次比较都换一个值的对象：先说自己很短，循环时再说自己很长
+        let calls = 0;
+        const shifty = {
+            valueOf: () => (calls++ === 0 ? 1 : Number.MAX_SAFE_INTEGER),
+        };
+        const bad = [shifty, '1', 1.5, -1, NaN, Infinity, null, undefined, 3001, 2 ** 53];
+        for (const length of bad) {
+            assert.equal(normalizeLyricLines(withLength(length)), undefined, String(length));
+            // 片段数组同理：这段文本无效，原文无效则整行去掉
+            assert.equal(
+                normalizeLyricLines([L(0, withLength(length))]),
+                undefined,
+                String(length),
+            );
+        }
+        assert.equal(calls, 0);
+        assert.deepStrictEqual(normalizeLyricLines(withLength(1)), [{ start: 0, original: 'a' }]);
+        assert.equal(normalizeLyricLines(withLength(0)), undefined);
+    });
+
+    it('treats every line as a main line when all of them are background lines', () => {
+        const allBackground = normalizeLyricLines([
+            L(0, 'a', { isBackground: true }),
+            L(1000, 'b', { isBackground: true, voice: 'v' }),
+        ]);
+        assert.deepStrictEqual(allBackground, [
+            { start: 0, original: 'a' },
+            { start: 1000, original: 'b', voice: 'v' },
+        ]);
+        // 去掉无效行之后才判断
+        const afterDrop = normalizeLyricLines([
+            L(-1, 'invalid main line'),
+            L(0, 'a', { isBackground: true }),
+        ]);
+        assert.deepStrictEqual(afterDrop, [{ start: 0, original: 'a' }]);
+        // 有主唱行时保持原样
+        const mixed = normalizeLyricLines([L(0, 'a'), L(1000, 'b', { isBackground: true })]);
+        assert.deepStrictEqual(mixed, [
+            { start: 0, original: 'a' },
+            { start: 1000, original: 'b', isBackground: true },
+        ]);
+    });
+
+    it('gives up on lines once the total text exceeds 300000 characters', () => {
+        const text = 'x'.repeat(1000);
+        // 恰好 30 万：100 行 × 3 类 × 1000 字
+        const lines = Array.from({ length: 100 }, (_, i) =>
+            L(i, text, {
+                translation: text,
+                romanization: [
+                    { start: i, text: 'x'.repeat(500) },
+                    { start: i, text: 'x'.repeat(500) },
+                ],
+            }),
+        );
+        assert.equal(normalizeLyricLines(lines)?.length, 100);
+        // 再多一个字就放弃，回到行级路径
+        assert.equal(normalizeLyricLines([...lines, L(999, 'y')]), undefined);
+        const source = normalizeLyricSource({ rawLrc: 'r', lines: [...lines, L(999, 'y')] });
+        assert.equal(source.lines, undefined);
+        assert.equal(source.rawLrc, 'r');
+        // 被去掉的行和文本不计入
+        const withDropped = [...lines.slice(0, 99), L(-1, text), L(500, text, { translation: 7 })];
+        assert.equal(normalizeLyricLines(withDropped)?.length, 100);
     });
 
     it('drops texts longer than 1000 characters and voices longer than 100', () => {
@@ -524,7 +625,25 @@ describe('normalizeLyricLines: untrusted plugin data', () => {
             [0, 1000, 2000],
         );
 
-        // 最坏体量：3000 行 × 3 类 × 300 片段，输出不含任何片段数组
+        // 片段多但文字少：3000 行 × 3 类 × 30 片段（27 万片段、27 万字），全部降级为字符串
+        const many = normalizeLyricLines(
+            Array.from({ length: 3000 }, (_, i) =>
+                L(i * 1000, segs(30, i * 1000), {
+                    translation: segs(30, i * 1000),
+                    romanization: segs(30, i * 1000),
+                }),
+            ),
+        )!;
+        assert.equal(many.length, 3000);
+        assert.ok(
+            many.every(
+                (line) =>
+                    typeof line.original === 'string' &&
+                    typeof line.translation === 'string' &&
+                    typeof line.romanization === 'string',
+            ),
+        );
+        // 最坏体量：3000 行 × 3 类 × 300 片段，文字总量超限，放弃 lines
         const worst = normalizeLyricLines(
             Array.from({ length: 3000 }, (_, i) =>
                 L(i * 1000, segs(300, i * 1000), {
@@ -532,15 +651,7 @@ describe('normalizeLyricLines: untrusted plugin data', () => {
                     romanization: segs(300, i * 1000),
                 }),
             ),
-        )!;
-        assert.equal(worst.length, 3000);
-        assert.ok(
-            worst.every(
-                (line) =>
-                    typeof line.original === 'string' &&
-                    typeof line.translation === 'string' &&
-                    typeof line.romanization === 'string',
-            ),
         );
+        assert.equal(worst, undefined);
     });
 });

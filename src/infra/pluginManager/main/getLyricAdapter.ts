@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import axios from 'axios';
 import { isSameMedia } from '@common/mediaKey';
+import { normalizeLyricLines } from './normalizeLyricLines';
 import type { IMediaMetaProvider } from '@appTypes/infra/mediaMeta';
 import type { IMusicItemProvider } from '@appTypes/infra/playlist';
 
@@ -134,12 +135,19 @@ export async function getLyricAdapter(
     const associated = mediaMeta.getAssociatedLyric(musicItem.platform, String(musicItem.id));
     if (associated) {
         // 0a: 有缓存的歌词文本，直接返回
-        if (associated.rawLrc || associated.lines?.length) {
+        //     缓存里的 lines 读回时再校验一遍，无效就当没有
+        let cachedLines: ILyric.ILyricLine[] | undefined;
+        try {
+            cachedLines = normalizeLyricLines(associated.lines);
+        } catch {
+            cachedLines = undefined;
+        }
+        if (associated.rawLrc || cachedLines) {
             return {
                 rawLrc: associated.rawLrc,
                 translation: associated.translation,
                 romanization: associated.romanization,
-                lines: associated.lines,
+                lines: cachedLines,
             };
         }
 
