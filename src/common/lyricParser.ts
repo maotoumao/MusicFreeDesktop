@@ -1,3 +1,5 @@
+import { buildStructuredItems, formatLrcTimestamp, type ITopLevelLyric } from './structuredLyric';
+
 const metaReg = /\[(.+):(.+)\]/g;
 
 type LyricMeta = Record<string, any>;
@@ -5,21 +7,52 @@ type LyricMeta = Record<string, any>;
 interface IOptions {
     musicItem?: IMusic.IMusicItem;
     translation?: string;
+    /** 音译：标准行级 LRC 或纯文本 */
+    romanization?: string;
+    /** 结构化歌词（已校验）。非空时原文取自它，不读 raw */
+    lines?: ILyric.ILyricLine[];
+}
+
+/** 一段带时间的文字（逐字 / 逐词） */
+export interface IParsedLrcSegment {
+    /** 开始时间 s */
+    time: number;
+    /** 结束时间 s，未知时没有 */
+    end?: number;
+    /** 文字；一行的各片段按顺序直接拼接就是整行 */
+    text: string;
 }
 
 export interface IParsedLrcItem {
     /** 时间 s */
     time: number;
-    /** 歌词 */
+    /** 歌词（原文整行） */
     lrc: string;
-    /** 翻译 */
+    /** 翻译（整行） */
     translation?: string;
     /** 位置 */
     index: number;
+    /** 音译（整行） */
+    romanization?: string;
+    /** 结束时间 s，未知时没有 */
+    end?: number;
+    /** 原文的逐字片段；只有行级时间时没有 */
+    lrcSegments?: IParsedLrcSegment[];
+    /** 译文的逐字片段 */
+    translationSegments?: IParsedLrcSegment[];
+    /** 音译的逐字片段 */
+    romanizationSegments?: IParsedLrcSegment[];
+    /** 是否为背景人声；背景行不会成为当前行 */
+    isBackground?: boolean;
+    /** 演唱者标识，只表示「相同 / 不同」 */
+    voice?: string;
 }
 
 export default class LyricParser {
     public hasTranslation = false;
+    public hasRomanization = false;
+    /** 歌词是否来自结构化数据（lines） */
+    public readonly isStructured: boolean = false;
 
     private _musicItem?: IMusic.IMusicItem;
 
@@ -34,6 +67,21 @@ export default class LyricParser {
         // init
         this._musicItem = options?.musicItem;
         let translation = options?.translation;
+        const romanization = options?.romanization;
+
+        if (options?.lines?.length) {
+            this.isStructured = true;
+            // 结构化歌词的时间已是最终值，不读 raw 及其中的 offset
+            this.meta = {};
+            this.lrcItems = buildStructuredItems(options.lines, {
+                translation: this.parseTopLevel(translation),
+                romanization: this.parseTopLevel(romanization),
+            });
+            this.hasTranslation = this.lrcItems.some((item) => !!item.translation);
+            this.hasRomanization = this.lrcItems.some((item) => !!item.romanization);
+            return;
+        }
+
         if (!raw && translation) {
             raw = translation;
             translation = undefined;
@@ -44,26 +92,17 @@ export default class LyricParser {
         this.lrcItems = lrcItems;
 
         if (translation) {
-            const transLrcItems = this.parseLyricImpl(translation).lrcItems;
-
-            if (transLrcItems.length > 0) {
-                this.hasTranslation = true;
-
-                // Two-pointer merge: both arrays are sorted by time
-                let p2 = 0;
-                for (let p1 = 0; p1 < this.lrcItems.length; ++p1) {
-                    const lrcItem = this.lrcItems[p1];
-                    while (p2 < transLrcItems.length - 1 && transLrcItems[p2].time < lrcItem.time) {
-                        ++p2;
-                    }
-                    lrcItem.translation =
-                        transLrcItems[p2].time === lrcItem.time ? transLrcItems[p2].lrc : '';
-                }
-            }
+            this.hasTranslation = this.mergeByTime('translation', translation);
+        }
+        if (romanization) {
+            this.hasRomanization = this.mergeByTime('romanization', romanization);
         }
     }
 
-    /** Binary search: find the last lrcItem where time <= position, O(log n) */
+    /**
+     * 当前行：起点不晚于 position 的非背景行里起点最晚的一行。
+     * Binary search: find the last lrcItem where time <= position, O(log n)
+     */
     getPosition(position: number): IParsedLrcItem | null {
         position = position - (this.meta?.offset ?? 0);
         const items = this.lrcItems;
@@ -82,7 +121,21 @@ export default class LyricParser {
                 hi = mid - 1;
             }
         }
-        return items[hi];
+        // 背景行不抢当前行；行的 end 不参与判断，重叠或有间隙时上一行都留到下一行开始
+        while (hi >= 0 && items[hi].isBackground) {
+            --hi;
+        }
+        return items[hi] ?? null;
+    }
+
+    /** current 之后的下一个非背景行；没有 current 时返回第一个非背景行 */
+    getNextItem(current?: IParsedLrcItem | null): IParsedLrcItem | null {
+        const items = this.lrcItems;
+        let next = current ? current.index + 1 : 0;
+        while (items[next]?.isBackground) {
+            ++next;
+        }
+        return items[next] ?? null;
     }
 
     getLyricItems() {
@@ -95,6 +148,18 @@ export default class LyricParser {
 
     toString(options?: { withTimestamp?: boolean; type?: 'raw' | 'translation' }) {
         const { type = 'raw', withTimestamp = true } = options || {};
+
+        // 结构化歌词只导出标准行级 LRC：一行一个时间戳，毫秒舍入到百分之一秒
+        if (this.isStructured) {
+            return this.lrcItems
+                .map((item) => {
+                    const text = (type === 'raw' ? item.lrc : item.translation) ?? '';
+                    return withTimestamp
+                        ? `${formatLrcTimestamp(Math.round(item.time * 1000))} ${text}`
+                        : text;
+                })
+                .join('\r\n');
+        }
 
         if (withTimestamp) {
             return this.lrcItems
@@ -110,6 +175,30 @@ export default class LyricParser {
                 .map((item) => (type === 'raw' ? item.lrc : item.translation))
                 .join('\r\n');
         }
+    }
+
+    /** 解析要合进结构化行的顶层译文 / 音译 */
+    private parseTopLevel(text?: string): ITopLevelLyric | undefined {
+        if (!text) return undefined;
+        const { lrcItems, timed } = this.parseLyricImpl(text);
+        return { items: lrcItems, timed };
+    }
+
+    /** 把译文 / 音译按时间戳配到原文行上；没有可配的行时返回 false */
+    private mergeByTime(role: 'translation' | 'romanization', text: string): boolean {
+        const roleItems = this.parseLyricImpl(text).lrcItems;
+        if (roleItems.length === 0) return false;
+
+        // Two-pointer merge: both arrays are sorted by time
+        let p2 = 0;
+        for (let p1 = 0; p1 < this.lrcItems.length; ++p1) {
+            const lrcItem = this.lrcItems[p1];
+            while (p2 < roleItems.length - 1 && roleItems[p2].time < lrcItem.time) {
+                ++p2;
+            }
+            lrcItem[role] = roleItems[p2].time === lrcItem.time ? roleItems[p2].lrc : '';
+        }
+        return true;
     }
 
     /** [xx:xx.xx] => x s */
@@ -208,6 +297,8 @@ export default class LyricParser {
         return {
             lrcItems,
             meta,
+            // 没有任何时间戳时按纯文本逐行处理
+            timed: rawLrcItems.length > 0,
         };
     }
 }

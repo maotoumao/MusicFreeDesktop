@@ -50,7 +50,7 @@ class LyricManager {
             // 切歌或已有更新的取词请求，丢弃旧结果
             if (seq !== this.fetchSeq || this.currentMusicKey !== key) return;
 
-            if (!lyricSource?.rawLrc && !lyricSource?.lrc) {
+            if (!lyricSource?.rawLrc && !lyricSource?.lrc && !lyricSource?.lines?.length) {
                 this.parser = null;
                 store.set(currentLyricAtom, null);
                 return;
@@ -59,6 +59,8 @@ class LyricManager {
             this.parser = new LyricParser(lyricSource.rawLrc ?? lyricSource.lrc ?? '', {
                 musicItem,
                 translation: lyricSource.translation,
+                romanization: lyricSource.romanization,
+                lines: lyricSource.lines,
             });
 
             // C-17: 初始定位到当前播放时间（恢复播放等场景，避免歌词从头开始）

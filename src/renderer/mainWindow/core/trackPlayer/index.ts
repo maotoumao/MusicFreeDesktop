@@ -38,12 +38,9 @@ import {
 
 // ─── AppSync 桥接 ───
 
-/** 当前句之后的一句；尚未到第一句时返回第一句 */
+/** 当前句之后的一句；尚未到第一句时返回第一句（背景人声行不算） */
 function getNextLrc(lyric: ICurrentLyric | null) {
-    const items = lyric?.parser?.getLyricItems();
-    if (!items) return null;
-    const current = lyric?.currentLrc;
-    return (current ? items[current.index + 1] : items[0]) ?? null;
+    return lyric?.parser?.getNextItem(lyric.currentLrc) ?? null;
 }
 
 /**
