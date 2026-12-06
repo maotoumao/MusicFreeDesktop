@@ -3,20 +3,38 @@
 // ============================================================================
 
 .update-modal {
+    // 两列：类型标签 | 正文。标签列取最宽的标签，正文对齐成一列；没有标签的条目跨两列
     &__changelog {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        column-gap: var(--space-2);
+        row-gap: var(--space-3);
+        align-items: baseline;
         margin: var(--space-2) 0 0;
         padding-left: 0;
         list-style: none;
-    }
-
-    &__changelog-item {
         font-size: var(--text-body-size);
         color: var(--color-text-primary);
         line-height: var(--text-body-leading);
+    }
 
-        + .update-modal__changelog-item {
-            margin-top: var(--space-1);
-        }
+    // li 不占格子，标签和正文直接排进上面的两列（Win7 版的 Electron 22 不支持 subgrid）
+    &__changelog-item {
+        display: contents;
+    }
+
+    &__changelog-tag {
+        justify-self: stretch;
+        justify-content: center;
+    }
+
+    // 超长的不可断词（链接等）只在本条里折行，不撑宽整列
+    &__changelog-text {
+        overflow-wrap: anywhere;
+    }
+
+    &__changelog-text--full {
+        grid-column: 1 / -1;
     }
 
     &__footer {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { pickChangeLog } from './changeLog';
+import { pickChangeLog, splitChangeLogTag } from './changeLog';
 
 const both = { changeLog: ['【修复】甲'], changeLogEn: ['[Fixed] A'] };
 
@@ -34,4 +34,25 @@ test('条数封顶 30，单条中文 200、英文 400', () => {
     const en = pickChangeLog({ changeLog: ['甲'], changeLogEn: many }, 'en-US');
     assert.equal(en.length, 30);
     assert.equal(en[0].length, 400);
+});
+
+test('splitChangeLogTag：拆出中文【】与英文 [] 前缀', () => {
+    assert.deepEqual(splitChangeLogTag('【修复】歌词不显示'), { tag: '修复', text: '歌词不显示' });
+    assert.deepEqual(splitChangeLogTag('[Fixed] Lyrics missing'), {
+        tag: 'Fixed',
+        text: 'Lyrics missing',
+    });
+    assert.deepEqual(splitChangeLogTag('【破坏性变更】甲'), { tag: '破坏性变更', text: '甲' });
+});
+
+test('splitChangeLogTag：没有前缀、前缀后没有正文、方括号不是类型词时原样返回', () => {
+    for (const line of [
+        '修复歌词不显示',
+        '【修复】',
+        '[#727] 歌词',
+        '[a](https://x) 链接',
+        '【一二三四五六七八九】过长',
+    ]) {
+        assert.deepEqual(splitChangeLogTag(line), { tag: null, text: line });
+    }
 });
