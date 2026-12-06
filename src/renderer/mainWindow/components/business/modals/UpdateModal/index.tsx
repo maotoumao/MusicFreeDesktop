@@ -1,12 +1,14 @@
 import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@common/cn';
 import Modal from '@renderer/mainWindow/components/ui/Modal';
 import { Button } from '@renderer/mainWindow/components/ui/Button';
+import { Badge } from '@renderer/mainWindow/components/ui/Badge';
 import { CheckboxGroup } from '@renderer/mainWindow/components/ui/CheckboxGroup';
 import { syncKV } from '@renderer/common/kvStore';
 import systemUtil from '@infra/systemUtil/renderer';
 import type { IUpdateInfo } from '@appTypes/infra/systemUtil';
-import { pickChangeLog } from './changeLog';
+import { pickChangeLog, splitChangeLogTag } from './changeLog';
 import './index.scss';
 
 export interface UpdateModalProps {
@@ -88,11 +90,25 @@ export default function UpdateModal({ close, updateInfo }: UpdateModalProps) {
         >
             {changeLog.length > 0 && (
                 <ul className="update-modal__changelog">
-                    {changeLog.map((item, i) => (
-                        <li key={i} className="update-modal__changelog-item">
-                            {item}
-                        </li>
-                    ))}
+                    {changeLog.map((item, i) => {
+                        const { tag, text } = splitChangeLogTag(item);
+                        return (
+                            // li 是 display: contents，Electron 22 的无障碍树会丢掉它的列表项角色，显式补上
+                            <li key={i} role="listitem" className="update-modal__changelog-item">
+                                {tag && (
+                                    <Badge className="update-modal__changelog-tag">{tag}</Badge>
+                                )}
+                                <span
+                                    className={cn(
+                                        'update-modal__changelog-text',
+                                        !tag && 'update-modal__changelog-text--full',
+                                    )}
+                                >
+                                    {text}
+                                </span>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </Modal>
