@@ -133,9 +133,14 @@ export function executePluginCode(
         os: process.platform,
         appVersion: globalContext.appVersion,
         lang: sandboxOptions?.getLang?.() ?? '',
-        // 宿主能力声明：静态只读，与用户设置无关。缺失即不支持
-        capabilities: Object.freeze({ structuredLyric: true }),
     };
+    // 宿主能力声明：静态只读（属性不可写、不可配置，值冻结），与用户设置无关。缺失即不支持
+    Object.defineProperty(env, 'capabilities', {
+        value: Object.freeze({ structuredLyric: true }),
+        enumerable: true,
+        writable: false,
+        configurable: false,
+    });
 
     // 构建 process 对象（对应旧版 plugin.ts 中的 _process）
     const _process = {

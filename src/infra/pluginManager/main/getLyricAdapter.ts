@@ -86,8 +86,13 @@ function getLocalPath(musicItem: IMusic.IMusicItem, mediaMeta: IMediaMetaProvide
  * - 有结构化歌词（lines 已在 normalizer 校验过）：原文取自 lines，顶层字符串原样带上，
  *   选源与合并在解析时做
  * - 否则走行级：仅有翻译无原文时，将翻译提升为原文
+ *
+ * @param keepEmptyRawLrc 关联歌词路径沿用的旧行为：rawLrc 是空串（而非缺失）时不提升翻译
  */
-function toLyricSource(source: ILyric.ILyricSource | null | undefined): ILyric.ILyricSource | null {
+function toLyricSource(
+    source: ILyric.ILyricSource | null | undefined,
+    keepEmptyRawLrc = false,
+): ILyric.ILyricSource | null {
     if (!source) return null;
     const { rawLrc, translation, romanization, lines } = source;
 
@@ -95,9 +100,12 @@ function toLyricSource(source: ILyric.ILyricSource | null | undefined): ILyric.I
         return { rawLrc, translation, romanization, lines };
     }
     if (!rawLrc && !translation) return null;
-    return rawLrc
-        ? { rawLrc, translation, romanization }
-        : { rawLrc: translation, translation: undefined, romanization };
+    if (rawLrc) return { rawLrc, translation, romanization };
+    return {
+        rawLrc: keepEmptyRawLrc ? (rawLrc ?? translation) : translation,
+        translation: undefined,
+        romanization,
+    };
 }
 
 /**
@@ -120,6 +128,7 @@ export async function getLyricAdapter(
     let rawLrc = musicItem.rawLrc;
     let lrcUrl = musicItem.lrc;
     let translation: string | undefined;
+    let romanization: string | undefined;
 
     // ─── Step 0: 用户关联歌词优先 ───
     const associated = mediaMeta.getAssociatedLyric(musicItem.platform, String(musicItem.id));
@@ -140,6 +149,7 @@ export async function getLyricAdapter(
             try {
                 const linkedSource = toLyricSource(
                     await callPluginGetLyric(callPluginMethod, associated.musicItem),
+                    true,
                 );
 
                 if (linkedSource) {
@@ -214,6 +224,7 @@ export async function getLyricAdapter(
 
         lrcUrl = lrcSource?.lrc || lrcUrl;
         translation = lrcSource?.translation;
+        romanization = lrcSource?.romanization;
     } catch {
         // 插件获取歌词失败或超时，继续下一步
     }
@@ -228,6 +239,7 @@ export async function getLyricAdapter(
                 rawLrc,
                 lrc: lrcUrl,
                 translation,
+                romanization,
             };
         } catch {
             // 远程获取失败

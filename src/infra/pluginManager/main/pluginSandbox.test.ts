@@ -29,6 +29,27 @@ async function probe(code: string): Promise<unknown> {
     return structuredClone(await instance.probe?.());
 }
 
+describe('plugin env', () => {
+    it('exposes read-only capabilities.structuredLyric', async () => {
+        const result = await probe(`
+            const before = env.capabilities && env.capabilities.structuredLyric;
+            try { env.capabilities.structuredLyric = false; } catch (e) {}
+            try { env.capabilities = { structuredLyric: false }; } catch (e) {}
+            try { delete env.capabilities; } catch (e) {}
+            module.exports = {
+                platform: 'T',
+                probe: async () => [
+                    before,
+                    env.capabilities.structuredLyric,
+                    process.env.capabilities.structuredLyric,
+                    Object.keys(env).includes('capabilities'),
+                ],
+            };
+        `);
+        assert.deepEqual(result, [true, true, true, true]);
+    });
+});
+
 describe('pluginPolyfill require', () => {
     it('returns null with a warning for modules outside the whitelist', async () => {
         const warn = mock.method(console, 'warn', () => {});

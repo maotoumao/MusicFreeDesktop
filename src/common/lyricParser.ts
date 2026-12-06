@@ -1,4 +1,4 @@
-import { buildStructuredItems, formatLrcTimestamp, type ITopLevelLyric } from './structuredLyric';
+import { buildStructuredItems, formatLrcTimestamp } from './structuredLyric';
 
 const metaReg = /\[(.+):(.+)\]/g;
 
@@ -73,10 +73,11 @@ export default class LyricParser {
             this.isStructured = true;
             // 结构化歌词的时间已是最终值，不读 raw 及其中的 offset
             this.meta = {};
-            this.lrcItems = buildStructuredItems(options.lines, {
-                translation: this.parseTopLevel(translation),
-                romanization: this.parseTopLevel(romanization),
-            });
+            this.lrcItems = buildStructuredItems(
+                options.lines,
+                { translation, romanization },
+                (tag) => this.parseTime(tag),
+            );
             this.hasTranslation = this.lrcItems.some((item) => !!item.translation);
             this.hasRomanization = this.lrcItems.some((item) => !!item.romanization);
             return;
@@ -94,7 +95,7 @@ export default class LyricParser {
         if (translation) {
             this.hasTranslation = this.mergeByTime('translation', translation);
         }
-        if (romanization) {
+        if (romanization && typeof romanization === 'string') {
             this.hasRomanization = this.mergeByTime('romanization', romanization);
         }
     }
@@ -154,9 +155,10 @@ export default class LyricParser {
             return this.lrcItems
                 .map((item) => {
                     const text = (type === 'raw' ? item.lrc : item.translation) ?? '';
-                    return withTimestamp
-                        ? `${formatLrcTimestamp(Math.round(item.time * 1000))} ${text}`
-                        : text;
+                    if (!withTimestamp) return text;
+                    // 行内换行折叠成空格，保证导出的每一行都带时间戳
+                    const oneLine = text.replace(/\s*[\r\n]+\s*/g, ' ');
+                    return `${formatLrcTimestamp(Math.round(item.time * 1000))} ${oneLine}`;
                 })
                 .join('\r\n');
         }
@@ -175,13 +177,6 @@ export default class LyricParser {
                 .map((item) => (type === 'raw' ? item.lrc : item.translation))
                 .join('\r\n');
         }
-    }
-
-    /** 解析要合进结构化行的顶层译文 / 音译 */
-    private parseTopLevel(text?: string): ITopLevelLyric | undefined {
-        if (!text) return undefined;
-        const { lrcItems, timed } = this.parseLyricImpl(text);
-        return { items: lrcItems, timed };
     }
 
     /** 把译文 / 音译按时间戳配到原文行上；没有可配的行时返回 false */
@@ -297,8 +292,6 @@ export default class LyricParser {
         return {
             lrcItems,
             meta,
-            // 没有任何时间戳时按纯文本逐行处理
-            timed: rawLrcItems.length > 0,
         };
     }
 }

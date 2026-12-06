@@ -10,13 +10,44 @@ import type { IParsedLrcItem, IParsedLrcSegment } from './lyricParser';
 /** 顶层字符串与结构化行按时间配对时允许的最大差值（ms） */
 const MERGE_TOLERANCE_MS = 300;
 
+/** 行首的标准 LRC 时间标签（可连续多个）：[mm:ss]、[mm:ss.xx]、[hh:mm:ss.xx] */
+const LEADING_TIME_TAGS = /^\s*((?:\[\d+(?::\d+){1,2}(?:\.\d+)?\]\s*)+)/;
+const TIME_TAG = /\[[\d:.]+\]/g;
+
 type LyricRole = 'translation' | 'romanization';
 
-/** 顶层译文 / 音译解析后的行 */
-export interface ITopLevelLyric {
-    items: Array<{ time: number; lrc: string }>;
-    /** 是否带时间轴；纯文本为 false */
+/** 把 [xx:xx.xx] 换算成秒；由 LyricParser 传入，与行级歌词用同一个实现 */
+type ParseTime = (tag: string) => number;
+
+/** 顶层译文 / 音译解析后的结果 */
+interface ITopLevelLyric {
+    /** 是否带时间轴；纯文本为 false，此时 rows 按原行序排列、ms 无意义 */
     timed: boolean;
+    rows: Array<{ ms: number; text: string }>;
+}
+
+/**
+ * 解析顶层译文 / 音译。
+ * 只认行首的标准时间标签：一行都没有就是纯文本（正文里的 [1]、[注] 不算时间轴）；
+ * 有时间轴时，不带时间标签的行（[ti:…] 等）忽略。
+ */
+function parseTopLevel(text: string, parseTime: ParseTime): ITopLevelLyric {
+    const rawRows = text.trim().split(/\r?\n/);
+
+    const rows: Array<{ ms: number; text: string }> = [];
+    for (const rawRow of rawRows) {
+        const leading = rawRow.match(LEADING_TIME_TAGS);
+        if (!leading) continue;
+        const content = rawRow.slice(leading[0].length).trim();
+        for (const tag of leading[1].match(TIME_TAG) ?? []) {
+            rows.push({ ms: Math.round(parseTime(tag) * 1000), text: content });
+        }
+    }
+
+    if (rows.length === 0) {
+        return { timed: false, rows: rawRows.map((row) => ({ ms: 0, text: row.trim() })) };
+    }
+    return { timed: true, rows: rows.sort((a, b) => a.ms - b.ms) };
 }
 
 /** 协议文本 → 整行字符串 + 片段（片段时间换算为秒） */
@@ -55,7 +86,13 @@ function toItem(line: ILyric.ILyricLine, index: number): IParsedLrcItem {
     return item;
 }
 
-/** 把顶层译文 / 音译配到非背景行上；配不上的行没有这个角色 */
+/**
+ * 把顶层译文 / 音译配到非背景行上；配不上的行没有这个角色。
+ *
+ * 带时间轴时，语义是「所有差值不超过 300 ms 的（行，顶层行）配对按差值升序贪心分配，
+ * 一行、一个顶层行都最多用一次；差值相同先排前面的行，再排前面的顶层行」。
+ * 实现上按差值 0…300 逐级扫描还没配上的行，不物化全部配对。
+ */
 function mergeTopLevel(
     lines: ILyric.ILyricLine[],
     items: IParsedLrcItem[],
@@ -67,58 +104,56 @@ function mergeTopLevel(
     // 纯文本：按行序号逐行配
     if (!topLevel.timed) {
         targets.forEach((item, i) => {
-            const text = topLevel.items[i]?.lrc.trim();
+            const text = topLevel.rows[i]?.text;
             if (text) item[role] = text;
         });
         return;
     }
 
-    // 带时间轴：每行取时间最接近的顶层行，一个顶层行最多用一次，按差值从小到大贪心分配
-    const candidates = topLevel.items
-        .filter((item) => item.lrc)
-        .map((item) => ({ ms: Math.round(item.time * 1000), text: item.lrc }));
+    // 同一时刻的顶层行按原顺序排队，文字为空的不参与
+    const queues = new Map<number, { texts: string[]; next: number }>();
+    for (const row of topLevel.rows) {
+        if (!row.text) continue;
+        const queue = queues.get(row.ms);
+        if (queue) queue.texts.push(row.text);
+        else queues.set(row.ms, { texts: [row.text], next: 0 });
+    }
+    const take = (ms: number): string | undefined => {
+        const queue = queues.get(ms);
+        return queue && queue.next < queue.texts.length ? queue.texts[queue.next++] : undefined;
+    };
 
-    const pairs: Array<[diff: number, target: number, candidate: number]> = [];
-    let lower = 0;
-    targets.forEach((item, t) => {
-        const ms = lines[item.index].start;
-        while (lower < candidates.length && candidates[lower].ms < ms - MERGE_TOLERANCE_MS) {
-            ++lower;
-        }
-        for (
-            let c = lower;
-            c < candidates.length && candidates[c].ms <= ms + MERGE_TOLERANCE_MS;
-            ++c
-        ) {
-            pairs.push([Math.abs(candidates[c].ms - ms), t, c]);
-        }
-    });
-    pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-
-    const used = new Set<number>();
-    for (const [, t, c] of pairs) {
-        if (targets[t][role] !== undefined || used.has(c)) continue;
-        targets[t][role] = candidates[c].text;
-        used.add(c);
+    let pending = targets;
+    for (let diff = 0; diff <= MERGE_TOLERANCE_MS && pending.length > 0; ++diff) {
+        pending = pending.filter((item) => {
+            const ms = Math.round(lines[item.index].start);
+            // 差值相同时，时间靠前的顶层行优先
+            const text = take(ms - diff) ?? (diff > 0 ? take(ms + diff) : undefined);
+            if (text === undefined) return true;
+            item[role] = text;
+            return false;
+        });
     }
 }
 
 /**
  * 由结构化歌词生成内部行。
  * @param lines 已校验的结构化行，至少一行
- * @param topLevel 顶层译文 / 音译（已解析）；某个角色行内已有时不读
+ * @param topLevel 顶层译文 / 音译的原始字符串；只有某个角色在行内一处都没有时才解析、合并
+ * @param parseTime 时间标签解析函数
  */
 export function buildStructuredItems(
     lines: ILyric.ILyricLine[],
-    topLevel: Partial<Record<LyricRole, ITopLevelLyric>>,
+    topLevel: Partial<Record<LyricRole, unknown>>,
+    parseTime: ParseTime,
 ): IParsedLrcItem[] {
     const items = lines.map(toItem);
 
     for (const role of ['translation', 'romanization'] as const) {
-        const top = topLevel[role];
-        if (!top?.items.length) continue;
+        const text = topLevel[role];
+        if (typeof text !== 'string' || !text.trim()) continue;
         if (lines.some((line) => line[role] !== undefined)) continue;
-        mergeTopLevel(lines, items, role, top);
+        mergeTopLevel(lines, items, role, parseTopLevel(text, parseTime));
     }
 
     return items;
