@@ -150,9 +150,11 @@ export default class LyricParser {
     toString(options?: { withTimestamp?: boolean; type?: 'raw' | 'translation' }) {
         const { type = 'raw', withTimestamp = true } = options || {};
 
-        // 结构化歌词只导出标准行级 LRC：一行一个时间戳，毫秒舍入到百分之一秒
+        // 结构化歌词只导出标准行级 LRC：一行一个时间戳，毫秒舍入到百分之一秒。
+        // 背景行不导出：行级 LRC 表达不了背景人声，写进去会在别的播放器或重新导入时变成主行
         if (this.isStructured) {
             return this.lrcItems
+                .filter((item) => !item.isBackground)
                 .map((item) => {
                     const text = (type === 'raw' ? item.lrc : item.translation) ?? '';
                     if (!withTimestamp) return text;

@@ -371,18 +371,34 @@ describe('LyricParser: exporting structured lyrics', () => {
                 { start: 1500, text: 'lo' },
             ]),
             L(59995, 'World', { translation: '世界' }),
-            L(60500, 'ooh', { isBackground: true }),
+            L(60500, 'Again'),
         ]);
-        assert.equal(parser.toString(), '[00:01.23] Hello\r\n[01:00.00] World\r\n[01:00.50] ooh');
-        assert.equal(parser.toString({ withTimestamp: false }), 'Hello\r\nWorld\r\nooh');
+        assert.equal(parser.toString(), '[00:01.23] Hello\r\n[01:00.00] World\r\n[01:00.50] Again');
+        assert.equal(parser.toString({ withTimestamp: false }), 'Hello\r\nWorld\r\nAgain');
         assert.equal(
             parser.toString({ type: 'translation' }),
             '[00:01.23] \r\n[01:00.00] 世界\r\n[01:00.50] ',
         );
 
         const back = new LyricParser(parser.toString());
-        assert.deepStrictEqual(pick(back, 'lrc'), ['Hello', 'World', 'ooh']);
+        assert.deepStrictEqual(pick(back, 'lrc'), ['Hello', 'World', 'Again']);
         assert.deepStrictEqual(pick(back, 'time'), [1.23, 60, 60.5]);
+    });
+
+    it('leaves background lines out of the export', () => {
+        const parser = structured([
+            L(500, 'ooh', { isBackground: true }),
+            L(1000, 'Main one'),
+            L(1200, '(yeah)', { isBackground: true, translation: '（耶）' }),
+            L(2000, 'Main two', { translation: '第二句' }),
+        ]);
+        assert.equal(parser.toString(), '[00:01.00] Main one\r\n[00:02.00] Main two');
+        assert.equal(parser.toString({ withTimestamp: false }), 'Main one\r\nMain two');
+        assert.equal(parser.toString({ type: 'translation' }), '[00:01.00] \r\n[00:02.00] 第二句');
+        // 重新导入后不会多出抢当前行的行
+        const back = new LyricParser(parser.toString());
+        assert.equal(back.getPosition(1.5)?.lrc, 'Main one');
+        assert.equal(back.getLyricItems().length, 2);
     });
 
     it('folds line breaks inside a line so every exported row has a timestamp', () => {

@@ -134,11 +134,14 @@ export function executePluginCode(
         appVersion: globalContext.appVersion,
         lang: sandboxOptions?.getLang?.() ?? '',
     };
-    // 宿主能力声明：静态只读（属性不可写、不可配置，值冻结），与用户设置无关。缺失即不支持
+    // 宿主能力声明：静态只读，与用户设置无关。缺失即不支持。
+    // 用 getter + 空 setter 而不是 writable: false：插件的防御式写法
+    // `env.capabilities = env.capabilities || {}` 在严格模式下也不会抛错，值照样改不动
+    const capabilities = Object.freeze({ structuredLyric: true });
     Object.defineProperty(env, 'capabilities', {
-        value: Object.freeze({ structuredLyric: true }),
+        get: () => capabilities,
+        set: () => {},
         enumerable: true,
-        writable: false,
         configurable: false,
     });
 
