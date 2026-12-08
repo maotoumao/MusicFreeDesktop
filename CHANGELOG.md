@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
 
+### 修复
+
+- 修复 Linux Wayland 下桌面歌词和迷你模式窗口无法移动、置顶不生效的问题
+
 ### 开发者
 
 - 补全类型前缀并去重，应用内说明不再带末尾 issue 号。
@@ -25,6 +29,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Changed
 
 - Update notes show category tags on the left and leave more space between entries.
+
+### Fixed
+
+- Desktop lyrics and mini mode windows could not be moved or kept on top on Linux Wayland.
 
 ### Developers
 
