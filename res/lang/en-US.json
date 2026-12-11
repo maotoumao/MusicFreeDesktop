@@ -447,6 +447,8 @@
             "font_color_desc": "Current lyrics highlight color",
             "unplayed_color_label": "Unsung lyrics color",
             "unplayed_color_desc": "Color of the unsung text in the current line of word-by-word lyrics",
+            "stroke_label": "Lyrics stroke",
+            "stroke_desc": "Shows an outline around desktop lyrics text",
             "stroke_color_label": "Lyrics stroke color",
             "stroke_color_desc": "Lyrics text stroke color"
         },

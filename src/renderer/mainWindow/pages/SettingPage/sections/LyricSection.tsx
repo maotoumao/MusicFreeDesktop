@@ -29,7 +29,7 @@ const FONT_SIZE_MAX = 80;
  * 歌词设置
  *
  * 配置项：enableDesktopLyric、alwaysOnTop、lockLyric、showTranslation、showRomanization、doubleLine、
- *         fontData、fontColor、unplayedColor、strokeColor、fontSize
+ *         fontData、fontColor、unplayedColor、enableStroke、strokeColor、fontSize
  */
 export function LyricSection() {
     const { t } = useTranslation();
@@ -42,6 +42,7 @@ export function LyricSection() {
     const [fontData, setFontData] = useConfigValue('lyric.fontData');
     const [fontColor, setFontColor] = useConfigValue('lyric.fontColor');
     const [unplayedColor, setUnplayedColor] = useConfigValue('lyric.unplayedColor');
+    const [enableStroke, setEnableStroke] = useConfigValue('lyric.enableStroke');
     const [strokeColor, setStrokeColor] = useConfigValue('lyric.strokeColor');
     const [fontSize, setFontSize] = useConfigValue('lyric.fontSize');
 
@@ -247,10 +248,19 @@ export function LyricSection() {
                 }
             />
             <SettingRow
-                label={t('settings.lyric.stroke_color_label')}
-                description={t('settings.lyric.stroke_color_desc')}
-                control={<ColorPicker value={strokeColor ?? '#f5c542'} onChange={setStrokeColor} />}
+                label={t('settings.lyric.stroke_label')}
+                description={t('settings.lyric.stroke_desc')}
+                control={<Toggle checked={enableStroke ?? true} onChange={setEnableStroke} />}
             />
+            {(enableStroke ?? true) && (
+                <SettingRow
+                    label={t('settings.lyric.stroke_color_label')}
+                    description={t('settings.lyric.stroke_color_desc')}
+                    control={
+                        <ColorPicker value={strokeColor ?? '#f5c542'} onChange={setStrokeColor} />
+                    }
+                />
+            )}
         </SettingsCard>
     );
 }
