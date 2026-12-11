@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## Unreleased
 
+### 新增
+
+- 下载管理的已下载列表支持多选，可以批量删除下载记录和本地文件（[#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)）
+
 ### 变更
 
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
@@ -19,12 +23,17 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### 修复
 
 - 修复 Linux Wayland 下桌面歌词和迷你模式窗口无法移动、置顶不生效的问题
+- 修复使用旧版主题时，桌面歌词背景被主题壁纸铺满的问题（[#488](https://github.com/maotoumao/MusicFreeDesktop/issues/488)）
 
 ### 开发者
 
 - 补全类型前缀并去重，应用内说明不再带末尾 issue 号。
 - 新增「开发者」小节，仅入更新日志和 Release，不进弹窗；纯开发者版可发版。
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
+
+### Added
+
+- The downloaded list in Downloads supports multi-select, to remove records or local files in bulk ([#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)).
 
 ### Changed
 
@@ -33,6 +42,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Fixed
 
 - Desktop lyrics and mini mode windows could not be moved or kept on top on Linux Wayland.
+- With older themes, the desktop lyrics background was covered by the theme wallpaper ([#488](https://github.com/maotoumao/MusicFreeDesktop/issues/488)).
 
 ### Developers
 

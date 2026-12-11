@@ -82,7 +82,7 @@ export interface SongTableProps {
     // ── 选择 ──
     /** 是否启用键盘多选 (ctrl/shift/ctrl+a) @default false */
     enableSelection?: boolean;
-    /** 当前选中项 ID 集合（受控） */
+    /** 当前选中项的行标识集合（受控；行标识是平台 + id 的 JSON，不同平台的同 id 歌曲不会混在一起） */
     selectedIds?: Set<string>;
     /** 选中项变更回调 */
     onSelectionChange?: (ids: Set<string>) => void;
@@ -169,6 +169,7 @@ interface InternalColumn {
 
 const DND_MODIFIERS = [restrictToVerticalAxis];
 const DEFAULT_ROW_HEIGHT = 48;
+const rowKey = (m: IMedia.IMediaBase) => JSON.stringify([m.platform, String(m.id)]);
 /** 全局滚动容器选择器 */
 const SCROLL_CONTAINER_SELECTOR = '.l-app-shell__content';
 
@@ -588,7 +589,8 @@ export function SongTable({
 
     // ── 辅助：根据 selectedIds 从 data 中解析出选中项列表 ──
     const resolveSelectedItems = useCallback(
-        (ids: Set<string>): IMusic.IMusicItemBase[] => dataRef.current.filter((d) => ids.has(d.id)),
+        (ids: Set<string>): IMusic.IMusicItemBase[] =>
+            dataRef.current.filter((d) => ids.has(rowKey(d))),
         [],
     );
     const resolveSelectedItemsRef = useRef(resolveSelectedItems);
@@ -599,7 +601,7 @@ export function SongTable({
         (item: IMusic.IMusicItemBase, index: number, e: ReactMouseEvent) => {
             let nextIds: Set<string>;
             if (enableSelection) {
-                const id = item.id;
+                const id = rowKey(item);
                 const anchor = e.shiftKey
                     ? dataRef.current.findIndex((m) => isSameMedia(m, anchorRef.current))
                     : -1;
@@ -623,7 +625,7 @@ export function SongTable({
                             : new Set<string>();
                     const currentData = dataRef.current;
                     for (let i = start; i <= end; i++) {
-                        nextIds.add(currentData[i].id);
+                        nextIds.add(rowKey(currentData[i]));
                     }
                 } else {
                     // 普通点击: 单选
@@ -631,7 +633,7 @@ export function SongTable({
                     anchorRef.current = item;
                 }
             } else {
-                nextIds = new Set([item.id]);
+                nextIds = new Set([rowKey(item)]);
                 anchorRef.current = item;
             }
             selectedIdsRef.current = nextIds;
@@ -649,12 +651,12 @@ export function SongTable({
     const handleRowContextMenu = useCallback(
         (item: IMusic.IMusicItemBase, index: number, e: ReactMouseEvent) => {
             let effectiveIds: Set<string>;
-            if (selectedIdsRef.current.has(item.id)) {
+            if (selectedIdsRef.current.has(rowKey(item))) {
                 // 右键项已在选区内 → 保留多选
                 effectiveIds = selectedIdsRef.current;
             } else {
                 // 右键项不在选区内 → 替换选区为该项
-                effectiveIds = new Set([item.id]);
+                effectiveIds = new Set([rowKey(item)]);
                 setSelectedIds(effectiveIds);
                 anchorRef.current = item;
             }
@@ -674,14 +676,14 @@ export function SongTable({
         return tinykeys(containerEl, {
             '$mod+a': (e) => {
                 e.preventDefault();
-                setSelectedIds(new Set(dataRef.current.map((d) => d.id)));
+                setSelectedIds(new Set(dataRef.current.map(rowKey)));
             },
         });
     }, [enableSelection, setSelectedIds, containerEl]);
 
     // ── DnD ──
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
-    const sortableIds = useMemo(() => sortedData.map((d) => d.id), [sortedData]);
+    const sortableIds = useMemo(() => sortedData.map(rowKey), [sortedData]);
 
     const handleDragStart = useCallback(
         (event: DragStartEvent) => {
@@ -703,7 +705,7 @@ export function SongTable({
         if (!over || active.id === over.id) return;
 
         const currentData = dataRef.current;
-        const overIndex = currentData.findIndex((d) => d.id === over.id);
+        const overIndex = currentData.findIndex((d) => rowKey(d) === over.id);
         if (overIndex === -1) return;
 
         // 收集被拖拽的项索引（选中集合或仅拖拽项）
@@ -712,7 +714,7 @@ export function SongTable({
             : new Set([String(active.id)]);
 
         const fromIndices = currentData
-            .map((d, i) => (draggedIds.has(d.id) ? i : -1))
+            .map((d, i) => (draggedIds.has(rowKey(d)) ? i : -1))
             .filter((i) => i !== -1)
             .sort((a, b) => a - b);
 
@@ -728,7 +730,7 @@ export function SongTable({
     // 当前拖拽项信息（DragOverlay 使用）
     const activeDragItem = useMemo(() => {
         if (!activeDragId) return null;
-        return sortedData.find((d) => d.id === activeDragId) ?? null;
+        return sortedData.find((d) => rowKey(d) === activeDragId) ?? null;
     }, [activeDragId, sortedData]);
 
     // ── 加载更多 ──
@@ -841,7 +843,7 @@ export function SongTable({
             const isActive = showActiveIndicator
                 ? isSameMedia(item, currentMusicRef.current)
                 : false;
-            const isSelected = selectedIdsRef.current.has(item.id);
+            const isSelected = selectedIdsRef.current.has(rowKey(item));
 
             const onClick = (e: ReactMouseEvent) => handleRowClickRef.current(item, index, e);
             const onDblClick = (e: ReactMouseEvent) => {
@@ -869,14 +871,14 @@ export function SongTable({
                 const dragId = activeDragIdRef.current;
                 const isDragGhost =
                     dragId != null &&
-                    dragId !== item.id &&
+                    dragId !== rowKey(item) &&
                     selectedIdsRef.current.has(dragId) &&
                     isSelected;
 
                 return (
                     <DraggableTableRow
                         {...trProps}
-                        id={item.id}
+                        id={rowKey(item)}
                         isActive={isActive}
                         isSelected={isSelected}
                         isDragEnabled={!sortColumnRef.current}
