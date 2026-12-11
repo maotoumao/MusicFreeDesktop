@@ -5,10 +5,12 @@
  *   样式表里没有 `--color-*`」时，生成一段映射，把旧变量接到新 token 上。
  * - 内容区遮罩 `--color-bg-content-scrim`：旧版主题和带 iframe 背景的主题没设置时，给一个保守值，
  *   保证动态背景上的文字看得清。
+ * - 旧版主题的 `#root` 背景图不铺进桌面歌词窗口。
  *
  * 兼容段单独注入一个 <style>（主题 CSS 写坏了也吞不掉它）。映射里每个旧变量都带回退值——
  * 回退到默认主题的取值，派生色从映射后的 token 再派生——所以即便检测有误、某个旧变量其实
  * 没生效，对应 token 也只会回到 1.0.0 的样子，不会变成无效值。检测因此只需「大体准确」。
+ * 歌词窗口规则没有回退值：误判为旧版时会清掉歌词窗口 `#root` 的背景。
  */
 
 /** 旧版主题变量（v0.0.8 `app.scss` 中的动态主题变量，及主题包常用的 textSecondaryColor） */
@@ -285,6 +287,16 @@ function legacyMapping(): string[] {
 }
 
 /**
+ * 旧版主题把背景图画在不带限定的 `#root` 上，桌面歌词窗口也有 `#root`，会被铺满背景图。
+ * 歌词窗口浮在桌面上、背景必须透明，所以对旧版主题强制清掉；不依赖新颜色函数，放在 @supports 外面。
+ */
+const LEGACY_LYRIC_WINDOW_RULE = [
+    "body[data-window='lyric'] #root {",
+    '    background: transparent !important;',
+    '}',
+];
+
+/**
  * 生成兼容段（单独注入，排在主题 CSS 之后）；不需要时返回空串。
  * 用 `:root:root` 提高优先级，保证盖过应用默认 token，又不影响主题自己写的更具体的选择器。
  */
@@ -303,7 +315,8 @@ export function themeCompatCss(css: string, options: { hasIframe: boolean }): st
     }
     if (lines.length === 0) return '';
     lines.unshift(`${CONTRAST_VAR}: ${CONTRAST_VALUE};`);
-    // 旧内核（Win7 版 Electron 22 / Chromium 108）不支持这些颜色函数：整段不生效，保持 1.0.0 的样子
+    // 旧内核（Win7 版 Electron 22 / Chromium 108）不支持这些颜色函数：@supports 里的映射不生效，
+    // 配色保持 1.0.0 的样子；放在 @supports 外的歌词窗口规则照常生效
     return [
         '/* MusicFree: theme compatibility */',
         `@supports ${SUPPORTS} {`,
@@ -311,6 +324,7 @@ export function themeCompatCss(css: string, options: { hasIframe: boolean }): st
         ...lines.map((line) => `        ${line}`),
         '    }',
         '}',
+        ...(isLegacy ? LEGACY_LYRIC_WINDOW_RULE : []),
         '',
     ].join('\n');
 }

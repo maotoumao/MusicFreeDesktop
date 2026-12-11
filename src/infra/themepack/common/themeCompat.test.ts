@@ -143,6 +143,16 @@ describe('themeCompatCss', () => {
         );
     });
 
+    it('clears the legacy #root background in the lyric window, outside @supports', () => {
+        const out = themeCompatCss(LEGACY, { hasIframe: false });
+        const rule =
+            "body[data-window='lyric'] #root {\n    background: transparent !important;\n}";
+        assert.ok(out.includes(rule));
+        // 排在 @supports 块闭合之后，旧内核上也生效
+        assert.ok(out.indexOf(rule) > out.indexOf('    }\n}'));
+        assert.doesNotMatch(themeCompatCss(MODERN, { hasIframe: true }), /data-window='lyric'/);
+    });
+
     it('returns nothing for modern themes without an iframe, or unreadable CSS', () => {
         assert.equal(themeCompatCss(MODERN, { hasIframe: false }), '');
         assert.equal(themeCompatCss('', { hasIframe: false }), '');
