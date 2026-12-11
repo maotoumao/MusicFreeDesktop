@@ -86,6 +86,13 @@ function useLyricKaraoke(
     }, [repaint]);
 }
 
+/** 描边颜色；关掉描边时给透明色，描边宽度不变，排版不受影响 */
+function useStrokeColor(): string {
+    const [enableStroke] = useConfigValue('lyric.enableStroke');
+    const [strokeColor] = useConfigValue('lyric.strokeColor');
+    return (enableStroke ?? true) ? (strokeColor ?? '#f5c542') : 'transparent';
+}
+
 /** 逐字歌词的两种颜色：已唱为字体颜色，未唱为设置里的未播放颜色；写成 CSS 变量给片段样式用 */
 function useKaraokeColors(fontColor: string): CSSProperties {
     const [unplayedColor] = useConfigValue('lyric.unplayedColor');
@@ -117,7 +124,7 @@ function SingleLineLyric() {
     const [fontData] = useConfigValue('lyric.fontData');
     const [fontSize] = useConfigValue('lyric.fontSize');
     const [fontColor] = useConfigValue('lyric.fontColor');
-    const [strokeColor] = useConfigValue('lyric.strokeColor');
+    const strokeColor = useStrokeColor();
     const [showTranslation] = useConfigValue('lyric.showTranslation');
     const [showRomanization] = useConfigValue('lyric.showRomanization');
 
@@ -316,7 +323,7 @@ function SingleLineLyric() {
     const contentStyle = useMemo(
         () => ({
             color: fontColor ?? '#ffffff',
-            WebkitTextStrokeColor: strokeColor ?? '#f5c542',
+            WebkitTextStrokeColor: strokeColor,
             fontSize: resolvedFontSize,
             fontFamily,
             left: left ?? undefined,
@@ -332,7 +339,7 @@ function SingleLineLyric() {
     const translationStyle = useMemo(
         () => ({
             color: fontColor ?? '#ffffff',
-            WebkitTextStrokeColor: strokeColor ?? '#f5c542',
+            WebkitTextStrokeColor: strokeColor,
             fontSize: Math.round(resolvedFontSize * TRANSLATION_FONT_SCALE),
             fontFamily,
         }),
@@ -395,12 +402,12 @@ function DoubleLineLyric() {
     const [fontData] = useConfigValue('lyric.fontData');
     const [fontSize] = useConfigValue('lyric.fontSize');
     const [fontColor] = useConfigValue('lyric.fontColor');
-    const [strokeColor] = useConfigValue('lyric.strokeColor');
+    const strokeColor = useStrokeColor();
 
     const lineStyle = useMemo(
         () => ({
             color: fontColor ?? '#ffffff',
-            WebkitTextStrokeColor: strokeColor ?? '#f5c542',
+            WebkitTextStrokeColor: strokeColor,
             fontSize: Math.round((fontSize ?? 54) * DOUBLE_LINE_FONT_SCALE),
             fontFamily: fontData?.family || undefined,
         }),

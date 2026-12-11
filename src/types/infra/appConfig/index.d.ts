@@ -54,6 +54,8 @@ interface _IAppConfig {
     'lyric.unplayedColor': string;
     /** 字体大小 */
     'lyric.fontSize': number;
+    /** 桌面歌词是否显示描边 */
+    'lyric.enableStroke': boolean;
     /** 描边颜色 */
     'lyric.strokeColor': string;
     /** 桌面歌词显示翻译（有翻译时） */

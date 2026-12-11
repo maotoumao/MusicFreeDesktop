@@ -447,6 +447,8 @@
             "font_color_desc": "当前歌词强调色",
             "unplayed_color_label": "未播放颜色",
             "unplayed_color_desc": "逐字歌词当前行中尚未唱到的文字颜色",
+            "stroke_label": "歌词描边",
+            "stroke_desc": "给桌面歌词文字加一圈描边",
             "stroke_color_label": "歌词描边颜色",
             "stroke_color_desc": "歌词文字描边颜色"
         },
