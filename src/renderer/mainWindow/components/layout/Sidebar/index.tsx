@@ -223,7 +223,8 @@ function NavItem({
         <button
             className={`l-sidebar__nav-item${activeSegment === route ? ' is-active' : ''}`}
             type="button"
-            onClick={() => navigate(`/${route}`)}
+            // 已在本页时不再导航：同路径再压一条记录会丢掉页面存在路由 state 里的选择（如排行榜的插件）
+            onClick={() => activeSegment !== route && navigate(`/${route}`)}
         >
             <Icon size={16} className="l-sidebar__nav-icon" />
             <span className="l-sidebar__nav-label">{text}</span>

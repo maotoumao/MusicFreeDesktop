@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 修复 Linux Wayland 下桌面歌词和迷你模式窗口无法移动、置顶不生效的问题
 - 修复使用旧版主题时，桌面歌词背景被主题壁纸铺满的问题（[#488](https://github.com/maotoumao/MusicFreeDesktop/issues/488)）
+- 修复排行榜和热门歌单从详情页返回后跳回第一个插件的问题（[#491](https://github.com/maotoumao/MusicFreeDesktop/issues/491)）
 
 ### 开发者
 
@@ -43,6 +44,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - Desktop lyrics and mini mode windows could not be moved or kept on top on Linux Wayland.
 - With older themes, the desktop lyrics background was covered by the theme wallpaper ([#488](https://github.com/maotoumao/MusicFreeDesktop/issues/488)).
+- Going back from a detail page in Top Charts or Popular Playlists jumped to the first plugin tab ([#491](https://github.com/maotoumao/MusicFreeDesktop/issues/491)).
 
 ### Developers
 
