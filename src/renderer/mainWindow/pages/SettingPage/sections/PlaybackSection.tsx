@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { SettingsCard } from '../components/SettingsCard';
 import { SettingRow } from '../components/SettingRow';
 import { Select } from '@renderer/mainWindow/components/ui/Select';
+import { Button } from '@renderer/mainWindow/components/ui/Button';
+import { RoutePaths } from '@renderer/mainWindow/routes';
 import { useConfigValue } from '@renderer/common/hooks/useConfigValue';
 import appConfig from '@infra/appConfig/renderer';
 import type { IAudioOutputDevice } from '@appTypes/infra/appConfig';
@@ -15,6 +18,7 @@ import type { IAudioOutputDevice } from '@appTypes/infra/appConfig';
  */
 export function PlaybackSection() {
     const { t } = useTranslation();
+    const navigate = useNavigate();
     const [defaultQuality, setDefaultQuality] = useConfigValue('playMusic.defaultQuality');
     const [whenQualityMissing, setWhenQualityMissing] = useConfigValue(
         'playMusic.whenQualityMissing',
@@ -148,6 +152,19 @@ export function PlaybackSection() {
                         onChange={handleDeviceChange}
                         options={deviceOptions}
                     />
+                }
+            />
+            <SettingRow
+                label={t('audio_effect.title')}
+                description={t('settings.playback.audio_effect_desc')}
+                control={
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => navigate(`/${RoutePaths.AudioEffect}`)}
+                    >
+                        {t('common.open')}
+                    </Button>
                 }
             />
             <SettingRow

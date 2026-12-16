@@ -19,6 +19,7 @@ import mediaMeta from '@infra/mediaMeta/main';
 import downloadManager from '@infra/downloadManager/main';
 import localMusic from '@infra/localMusic/main';
 import backup from '@infra/backup/main';
+import effectPack from '@infra/effectPack/main';
 import appTray from '@main/core/appTray';
 import appThumbar from '@main/core/appThumbar';
 import proxyManager from '@main/core/proxyManager';
@@ -101,6 +102,7 @@ async function bootstrapInfra(windowManager: IWindowManager) {
         appSync,
     });
     themePack.setup(windowManager);
+    effectPack.setup(windowManager);
     systemUtil.setup(windowManager, appConfig);
     windowDrag.setup();
     await appTray.setup(windowManager);

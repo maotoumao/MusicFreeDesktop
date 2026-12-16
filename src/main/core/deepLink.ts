@@ -4,12 +4,14 @@
  * 处理 musicfree:// 协议链接，目前支持：
  * - musicfree://install/<pluginUrl> — 安装插件（支持逗号分隔批量安装）
  * - musicfree://install?plugin=<pluginUrl> — 同上（query 参数形式）
+ * - musicfree://effect/<encodeURIComponent(url)> — 安装远程音效包（主窗口里确认）
  */
 
 import { dialog } from 'electron';
 import pluginManager from '@infra/pluginManager/main';
 import i18n from '@infra/i18n/main';
 import logger from '@infra/logger/main';
+import effectPack from '@infra/effectPack/main';
 import windowManager from '@main/core/windowManager';
 
 /** 初始化完成前到达的链接（macOS 冷启动的 open-url、启动期间的二次启动）先暂存 */
@@ -43,6 +45,22 @@ export function handleDeepLink(url: string): void {
 async function handleMusicFreeScheme(url: URL): Promise<void> {
     if (url.hostname === 'install') {
         await handleInstall(url);
+    } else if (url.hostname === 'effect') {
+        handleEffect(url);
+    }
+}
+
+/** 远程音效包：只接受 http(s)；下载与导入确认在主窗口里做 */
+function handleEffect(url: URL): void {
+    try {
+        const effectUrl = toHttpUrl(decodeURIComponent(url.pathname.slice(1)).trim());
+        if (!effectUrl) {
+            logger.warn('[DeepLink] effect: no http(s) URL');
+            return;
+        }
+        effectPack.installRemote(effectUrl);
+    } catch (e) {
+        logger.error('[DeepLink] effect error:', e);
     }
 }
 

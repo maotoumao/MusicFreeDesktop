@@ -141,6 +141,8 @@ class TrackPlayer {
     private readonly TRUNCATION_TOLERANCE = 2;
     /** 同一断点反复截断的最大续播次数，超过则放弃续播交给错误处理 */
     private readonly MAX_TRUNCATION_RETRIES = 3;
+    /** 音效模块的接入点（setup 之后可用） */
+    readonly getEffectHost = () => this.audioController.getEffectHost();
 
     // ─── 启动恢复 ───
 

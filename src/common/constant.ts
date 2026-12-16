@@ -106,6 +106,9 @@ export const SUPPORTED_AUDIO_EXTS = new Set([
     '.opus',
 ]);
 
+/** 音效包扩展名（「打开方式」与拖入窗口时按它分流到音效导入） */
+export const EFFECT_PACK_EXT = '.mfeffect';
+
 /** 本地插件平台名 */
 export const LOCAL_PLUGIN_NAME = '本地';
 

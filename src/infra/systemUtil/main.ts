@@ -17,7 +17,7 @@ import { compare } from 'compare-versions';
 import type { IWindowManager } from '@appTypes/main/windowManager';
 import type { IAppConfigReader } from '@appTypes/infra/appConfig';
 import type { IUpdateInfo } from '@appTypes/infra/systemUtil';
-import { SUPPORTED_AUDIO_EXTS } from '@common/constant';
+import { EFFECT_PACK_EXT, SUPPORTED_AUDIO_EXTS } from '@common/constant';
 import { IPC, UPDATE_SOURCES } from './common/constant';
 
 /** Windows 登录项启动参数，用于识别开机自启 */
@@ -71,7 +71,7 @@ class SystemUtil {
         this.openFilesTimer ??= setTimeout(() => this.deliverOpenFiles(), OPEN_FILES_BATCH_MS);
     }
 
-    /** 从命令行参数中取出音频文件（Windows / Linux 的「打开方式」通过参数传入路径或 file:// URL） */
+    /** 从命令行参数中取出音频文件与音效包（Windows / Linux 的「打开方式」通过参数传入路径或 file:// URL） */
     public openFilesFromArgv(argv: string[]): void {
         const paths = argv
             .filter((arg) => !arg.startsWith('-'))
@@ -85,7 +85,8 @@ class SystemUtil {
             })
             .filter(
                 (p) =>
-                    SUPPORTED_AUDIO_EXTS.has(path.extname(p).toLowerCase()) &&
+                    (SUPPORTED_AUDIO_EXTS.has(path.extname(p).toLowerCase()) ||
+                        path.extname(p).toLowerCase() === EFFECT_PACK_EXT) &&
                     fs.existsSync(p) &&
                     fs.statSync(p).isFile(),
             );

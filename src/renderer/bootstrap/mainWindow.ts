@@ -22,6 +22,7 @@ import mediaMeta from '@infra/mediaMeta/renderer';
 import downloadManager from '@infra/downloadManager/renderer';
 import localMusic from '@infra/localMusic/renderer';
 import trackPlayer from '@renderer/mainWindow/core/trackPlayer';
+import audioEffect from '@renderer/mainWindow/core/audioEffect';
 import { runPostBootstrapTasks } from './postBootstrap';
 import { setupCommandHandlers } from '@renderer/mainWindow/core/commandHandlers';
 import { syncKV } from '@renderer/common/kvStore';
@@ -72,6 +73,13 @@ export default async function bootstrapMainWindow(): Promise<void> {
 
     // Phase 4: trackPlayer 依赖 pluginManager + playlist（恢复状态时需要获取音源）
     await trackPlayer.setup();
+
+    // Phase 4.5: 音效设置绑定到播放器（同步读回设置；引擎懒加载、包索引后台核对）；失败不阻塞启动
+    try {
+        audioEffect.setup({ host: trackPlayer.getEffectHost() });
+    } catch (err) {
+        console.error('[Bootstrap] audioEffect setup failed:', err);
+    }
 
     // Phase 5: 非播放器相关的 command handler
     setupCommandHandlers();

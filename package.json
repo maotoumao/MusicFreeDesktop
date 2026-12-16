@@ -123,7 +123,8 @@
         "taglib-wasm": "2.5.1",
         "tinykeys": "^4.0.1",
         "webdav": "^5.10.0",
-        "yauzl": "^3.4.0"
+        "yauzl": "^3.4.0",
+        "yazl": "^3.3.1"
     },
     "lint-staged": {
         "src/**/*.{js,jsx,ts,tsx,mjs,cjs}": [

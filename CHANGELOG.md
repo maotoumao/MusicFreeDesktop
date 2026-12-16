@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 下载管理的已下载列表支持多选，可以批量删除下载记录和本地文件（[#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)）
 - 支持关闭桌面歌词的描边（[#757](https://github.com/maotoumao/MusicFree/issues/757)）
+- 新增音效页（Windows/macOS/Linux），入口在播放设置和播放栏
+- 支持 10 段均衡器（带预设，可自定义）和 11 种可调的内置音效
+- 支持导入和导出 `.mfeffect` 音效包，也可拖入窗口或通过链接导入
+- 支持导入 APO 参数，Windows 和 macOS 可直接打开音效包
 
 ### 变更
 
@@ -32,11 +36,16 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 补全类型前缀并去重，应用内说明不再带末尾 issue 号。
 - 新增「开发者」小节，仅入更新日志和 Release，不进弹窗；纯开发者版可发版。
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
+- 新增自研 DSP 音效引擎，桌面端随包提供预编译 WebAssembly；音效包 `.mfeffect` 为 ZIP，内含 `manifest.json` 和 WAV 文件。
 
 ### Added
 
 - The downloaded list in Downloads supports multi-select, to remove records or local files in bulk ([#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)).
 - Desktop lyrics stroke can now be turned off ([#757](https://github.com/maotoumao/MusicFree/issues/757)).
+- Audio effects page on Windows, macOS, and Linux, in Playback settings and the player bar.
+- 10-band EQ with presets and custom curves, plus 11 adjustable built-in effects.
+- Import and export `.mfeffect` packs. Drag them into the window or import them from links.
+- Import Equalizer APO files. Open `.mfeffect` files directly with MusicFree on Windows and macOS.
 
 ### Changed
 
@@ -53,6 +62,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Tag every entry, dedupe type words, and drop trailing issue refs from in-app notes.
 - Add Developers section: changelog and GitHub Release only, not app dialog; dev-only releases work.
 - Warn without blocking release when entries exceed 40 Chinese or 100 English characters.
+- The in-house DSP engine ships as prebuilt WebAssembly. `.mfeffect` packs are ZIPs with `manifest.json` and WAV files.
 
 ---
 

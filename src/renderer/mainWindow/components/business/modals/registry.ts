@@ -27,6 +27,7 @@ import BackupProgressModal from './BackupProgressModal';
 import LegacyMigrationModal from './LegacyMigrationModal';
 import EditMusicMetaModal from './EditMusicMetaModal';
 import MusicInfoModal from './MusicInfoModal';
+import EffectPackImportModal from './EffectPackImportModal';
 
 export const modalRegistry = {
     ExampleModal,
@@ -49,4 +50,5 @@ export const modalRegistry = {
     LegacyMigrationModal,
     EditMusicMetaModal,
     MusicInfoModal,
+    EffectPackImportModal,
 } as const;

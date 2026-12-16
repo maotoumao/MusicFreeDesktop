@@ -1,11 +1,30 @@
 import type { IShortCutMap } from '@appTypes/infra/shortCut';
 import type { ISize, IPoint } from '../windowDrag';
+import type { IInstalledEffectPack } from '../effectPack';
 
 /** 可序列化的音频输出设备信息（替代不可序列化的 MediaDeviceInfo） */
 export interface IAudioOutputDevice {
     deviceId: string;
     label: string;
     groupId: string;
+}
+
+/** 均衡器槽（键名与 Android 端一致；读回时按不可信数据校验） */
+export interface IAudioEffectEqConfig {
+    /** 10 段图形均衡增益（dB） */
+    gains: number[];
+    /** 选中的均衡预设；缺省 = 用图形曲线 */
+    presetId?: string;
+    /** 从自定义曲线切到预设时留的快照，切回自定义时恢复 */
+    customGains?: number[];
+}
+
+/** 音效槽 */
+export interface IAudioEffectEffectConfig {
+    /** 选中的音效；缺省 = 无 */
+    presetId?: string;
+    /** 各预设的旋钮值：presetId → knobId → 0..1 */
+    knobs?: Record<string, Record<string, number>>;
 }
 
 interface _IAppConfig {
@@ -37,6 +56,15 @@ interface _IAppConfig {
     'playMusic.audioOutputDevice': IAudioOutputDevice | null;
     /** 设备变化时 */
     'playMusic.whenDeviceRemoved': 'pause' | 'play';
+
+    /** 音效总开关 */
+    'audioEffect.enabled': boolean;
+    /** 均衡器 */
+    'audioEffect.eq': IAudioEffectEqConfig;
+    /** 音效 */
+    'audioEffect.effect': IAudioEffectEffectConfig;
+    /** 已安装音效包索引（缓存，可由 fx/packs 原文件重建） */
+    'audioEffect.packs': IInstalledEffectPack[];
 
     /** [darwin only] 显示状态栏歌词 */
     'lyric.enableStatusBarLyric': boolean;

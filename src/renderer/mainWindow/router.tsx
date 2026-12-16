@@ -17,6 +17,7 @@ import RecentlyPlayedPage from './pages/RecentlyPlayedPage';
 import PluginManagerPage from './pages/PluginManagerPage';
 import SettingPage from './pages/SettingPage';
 import ThemePage from './pages/ThemePage';
+import AudioEffectPage from './pages/AudioEffectPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 const router = createHashRouter([
@@ -94,6 +95,10 @@ const router = createHashRouter([
             {
                 path: RoutePaths.Theme,
                 Component: ThemePage,
+            },
+            {
+                path: RoutePaths.AudioEffect,
+                Component: AudioEffectPage,
             },
             // ── 开发工具（仅 dev 模式） ──
             ...(__DEV__

@@ -2,8 +2,17 @@
 // PlayerBar — 底部播放栏
 // ============================================================================
 
-import { SkipBack, SkipForward, Play, Pause, ListMusic, Maximize2 } from 'lucide-react';
+import {
+    SkipBack,
+    SkipForward,
+    Play,
+    Pause,
+    ListMusic,
+    Maximize2,
+    SlidersVertical,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { DesktopLyric } from '@renderer/common/icons';
 import { cn } from '@common/cn';
 import { PlayerState } from '@common/constant';
@@ -18,6 +27,8 @@ import {
     useRepeatMode,
 } from '@renderer/mainWindow/core/trackPlayer/hooks';
 import { REPEAT_MODE_MAP } from '@renderer/common/repeatModeMap';
+import { useAudioEffectEnabled } from '@renderer/mainWindow/core/audioEffect/hooks';
+import { RoutePaths } from '@renderer/mainWindow/routes';
 import { Artwork } from '../../ui/Artwork';
 import { Marquee } from '../../ui/Marquee';
 import { toggleQueueDrawer } from '../QueueDrawer/queueDrawerState';
@@ -47,6 +58,8 @@ export default function PlayerBar() {
     const currentMusic = useCurrentMusic();
     const playerState = usePlayerState();
     const repeatMode = useRepeatMode();
+    const navigate = useNavigate();
+    const audioEffectEnabled = useAudioEffectEnabled();
 
     const [enableDesktopLyric] = useConfigValue('lyric.enableDesktopLyric');
 
@@ -171,6 +184,14 @@ export default function PlayerBar() {
 
                 {/* ── 右侧: 工具 ── */}
                 <div className="l-player-bar__right">
+                    <button
+                        className={cn('l-player-bar__ctrl-btn', audioEffectEnabled && 'is-active')}
+                        type="button"
+                        title={t('audio_effect.title')}
+                        onClick={() => navigate(`/${RoutePaths.AudioEffect}`)}
+                    >
+                        <SlidersVertical size={15} />
+                    </button>
                     <QualityPopover />
                     <SpeedPopover />
                     <VolumePopover />
