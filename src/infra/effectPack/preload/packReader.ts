@@ -34,7 +34,7 @@ async function fileExists(filePath: string): Promise<boolean> {
     }
 }
 
-/** 读出并校验一个 ir；不合格返回 null。整包解压总量超限时抛 ZipLimitError('total') */
+/** 读出并校验一个 ir；返回 SHA-1、tooLong 或 null。整包解压总量超限时抛 ZipLimitError('total') */
 async function extractIr(zip: IZipReader, rel: string, irDir: string): Promise<string | null> {
     if (!zip.entries.has(rel)) return null;
     let bytes: Buffer;
@@ -45,7 +45,7 @@ async function extractIr(zip: IZipReader, rel: string, irDir: string): Promise<s
         return null;
     }
     const header = checkWavHeader(bytes.subarray(0, WAV_HEADER_BYTES), bytes.length);
-    if (header.ok === false) return null;
+    if (header.ok === false) return header.reason === 'tooLong' ? 'tooLong' : null;
     const sha1 = crypto.createHash('sha1').update(bytes).digest('hex');
     const target = path.join(irDir, `${sha1}.wav`);
     if (!(await fileExists(target))) {
@@ -88,11 +88,13 @@ export async function readPack(
         if (parsed.ok === false) return { result: parsed, irSha1: new Map() };
 
         const irSha1 = new Map<string, string>();
+        const tooLongIrs = new Set<string>();
         for (const rel of parsed.irRefs) {
-            const sha1 = await extractIr(zip, rel, irDir);
-            if (sha1) irSha1.set(rel, sha1);
+            const ir = await extractIr(zip, rel, irDir);
+            if (ir === 'tooLong') tooLongIrs.add(rel);
+            else if (ir) irSha1.set(rel, ir);
         }
-        const result = dropPresetsWithBadIr(parsed, (ir) => irSha1.has(ir));
+        const result = dropPresetsWithBadIr(parsed, (ir) => irSha1.has(ir), tooLongIrs);
         return { result, irSha1 };
     } catch (e) {
         return fail(e instanceof ZipLimitError ? 'tooLarge' : 'invalid');

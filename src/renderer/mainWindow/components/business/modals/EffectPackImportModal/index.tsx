@@ -19,6 +19,7 @@ const ERROR_KEYS: Record<EffectPackImportError, string> = {
     invalid: 'audio_effect.import_error_invalid',
     maybeNeedsUpdate: 'audio_effect.import_error_may_need_update',
     tooLarge: 'audio_effect.import_error_too_large',
+    irTooLong: 'audio_effect.import_error_ir_too_long',
     missingIr: 'audio_effect.import_error_missing_ir',
     downloadFailed: 'audio_effect.import_error_download_failed',
     engineUnavailable: 'audio_effect.import_error_engine_unavailable',
@@ -28,6 +29,7 @@ const DROP_REASON_KEYS: Record<PresetDropReason, string> = {
     invalid: 'audio_effect.drop_reason_invalid',
     maybeNeedsUpdate: 'audio_effect.drop_reason_may_need_update',
     missingIr: 'audio_effect.drop_reason_missing_ir',
+    irTooLong: 'audio_effect.drop_reason_ir_too_long',
 };
 
 /**
@@ -175,7 +177,7 @@ export default function EffectPackImportModal({ close }: EffectPackImportModalPr
                                 <Badge>
                                     {preset.kind === 'eq'
                                         ? t('audio_effect.kind_eq')
-                                        : t('audio_effect.title')}
+                                        : t('audio_effect.kind_effect')}
                                 </Badge>
                                 <span className="b-effect-pack-import-modal__item-name">
                                     {preset.name}

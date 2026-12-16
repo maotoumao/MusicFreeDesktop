@@ -31,6 +31,17 @@ export interface IFxWasmExports {
     fx_builtin_list(): number;
     /** 释放换链淡化后退役的旧链（setChain 后约 100 ms、在 process 之外调）；旧引擎可能没有 */
     fx_reclaim?(handle: number): void;
+    /**
+     * 卷积湿声峰值补偿 comp ∈ [0, 1]：planar 为各声道依次连续的 float32，channels ∈ {1, 2, 4}；
+     * 参数非法或内存不足返回 1，ir 频谱溢出返回 0（不要接卷积）。旧引擎可能没有
+     */
+    fx_ir_wet_compensation?(
+        planar: number,
+        frames: number,
+        channels: number,
+        sampleRate: number,
+        normalize: number,
+    ): number;
 }
 
 /** 诊断统计（与 Android fxGetStats 同形） */
@@ -91,8 +102,10 @@ export function bindFxExports(raw: WebAssembly.Exports): IFxWasmExports {
         if (typeof fn !== 'function') throw new Error(`Missing export: ${name}`);
         bound[name] = fn;
     }
-    const reclaim = pick('fx_reclaim');
-    if (typeof reclaim === 'function') bound.fx_reclaim = reclaim;
+    for (const name of ['fx_reclaim', 'fx_ir_wet_compensation']) {
+        const fn = pick(name);
+        if (typeof fn === 'function') bound[name] = fn;
+    }
     const init = raw._initialize ?? raw.__wasm_call_ctors;
     if (typeof init === 'function') (init as () => void)();
     return bound as unknown as IFxWasmExports;

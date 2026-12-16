@@ -71,7 +71,7 @@ describe('readPack', () => {
         assert.deepEqual(fs.readFileSync(path.join(irDir, `${sha1}.wav`)), ir);
     });
 
-    it('ir 缺失 / 损坏 / 超时长 / 路径穿越：只丢引用它的预设（missingIr）', async () => {
+    it('ir 缺失 / 损坏 / 超时长 / 路径穿越：只丢引用它的预设', async () => {
         const file = await makePack({
             'manifest.json': manifest([
                 preset('missing', [convolver('ir/none.wav')]),
@@ -93,7 +93,7 @@ describe('readPack', () => {
         const reasons = Object.fromEntries(result.dropped.map((d) => [d.id, d.reason]));
         assert.equal(reasons.missing, 'missingIr');
         assert.equal(reasons.broken, 'missingIr');
-        assert.equal(reasons.long, 'missingIr');
+        assert.equal(reasons.long, 'irTooLong');
         assert.ok(reasons.escape === 'missingIr' || reasons.escape === 'invalid');
     });
 

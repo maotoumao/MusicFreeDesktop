@@ -155,19 +155,6 @@ export function PlaybackSection() {
                 }
             />
             <SettingRow
-                label={t('audio_effect.title')}
-                description={t('settings.playback.audio_effect_desc')}
-                control={
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => navigate(`/${RoutePaths.AudioEffect}`)}
-                    >
-                        {t('common.open')}
-                    </Button>
-                }
-            />
-            <SettingRow
                 label={t('settings.playback.device_removed_label')}
                 description={t('settings.playback.device_removed_desc')}
                 control={
@@ -179,6 +166,19 @@ export function PlaybackSection() {
                             { value: 'pause', label: t('settings.playback.pause') },
                         ]}
                     />
+                }
+            />
+            <SettingRow
+                label={t('audio_effect.title')}
+                description={t('settings.playback.audio_effect_desc')}
+                control={
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => navigate(`/${RoutePaths.AudioEffect}`)}
+                    >
+                        {t('common.open')}
+                    </Button>
                 }
             />
             <SettingRow

@@ -8,6 +8,8 @@
  * - 输入超过 2 声道（5.1 等）时整链旁路（与 Android 一致），声道数由 worklet 里的探针回报。
  * - 引擎不可用（worklet / wasm 加载失败、处理器报错）时也整链落成空链：卷积段不单独生效，
  *   免得没有余量 / 限幅时叠加混响削波。引擎只加载一次，失败后本图一直是干声。
+ * - 卷积段湿声增益 = wet·comp（峰值补偿，见 irCompensation.ts），改 wet 时同样乘 comp；
+ *   comp = 0（ir 频谱溢出）时不接 ConvolverNode，只出干声。
  * 不依赖 DOM 以外的东西，依赖（ir、wasm、worklet 地址）由构造注入，方便离屏脚本单独验证。
  */
 import { PACK_LIMITS } from '@common/audioEffect/limits';
@@ -20,6 +22,7 @@ import {
     type FxProcessorEvent,
     type IFxProcessorOptions,
 } from './worklet/protocol';
+import { IrCompensation } from './irCompensation';
 import { diffNodes, engineChainJson, segmentLayout, splitChain, type Segment } from './segments';
 
 /** 换链 / 旁路的交叉淡化时长 */
@@ -71,6 +74,8 @@ interface IConvolverStage {
     wet: GainNode;
     /** ir 读不到时只留干声 */
     hasIr: boolean;
+    /** 湿声峰值补偿：湿声增益 = wet·comp */
+    comp: number;
     nodes: AudioNode[];
 }
 
@@ -96,6 +101,7 @@ export class EffectGraph {
     private workletReady: Promise<boolean> | null = null;
     private wasmModule: Promise<WebAssembly.Module | null> | null = null;
     private readonly irBuffers = new Map<string, Promise<AudioBuffer | null>>();
+    private readonly irComp = new IrCompensation(() => this.ensureWasm());
     private statsSeq = 0;
     private readonly statsWaiters = new Map<number, (stats: IFxStats | null) => void>();
 
@@ -227,9 +233,15 @@ export class EffectGraph {
         const irs = await Promise.all(
             segments.map((s) => (s.kind === 'convolver' ? this.ensureIr(s.node.ir) : null)),
         );
+        const comps = await Promise.all(
+            segments.map((s, i) => {
+                const ir = irs[i];
+                return s.kind === 'convolver' && ir ? this.irComp.get(ir, s.node.normalize) : 1;
+            }),
+        );
         const stages = segments.map((s, i): Stage => {
             if (s.kind === 'engine') return this.createEngineStage(s.nodes, workletOk, wasm);
-            return this.createConvolverStage(s.node, irs[i] ?? null);
+            return this.createConvolverStage(s.node, irs[i] ?? null, comps[i]);
         });
         const instance = this.assemble(segmentLayout(segments), stages);
         if (!this.engineDown) return instance;
@@ -258,7 +270,8 @@ export class EffectGraph {
             } else {
                 const merge = ctx.createGain();
                 tail.connect(stage.dry);
-                tail.connect(stage.nodes[0]);
+                // 没有卷积节点（comp = 0）时只接干声
+                if (stage.nodes.length > 0) tail.connect(stage.nodes[0]);
                 stage.dry.connect(merge);
                 stage.wet.connect(merge);
                 stage.nodes.push(merge);
@@ -385,19 +398,35 @@ export class EffectGraph {
         }
     }
 
-    private createConvolverStage(node: ConvolverFx, ir: AudioBuffer | null): IConvolverStage {
+    private createConvolverStage(
+        node: ConvolverFx,
+        ir: AudioBuffer | null,
+        comp: number,
+    ): IConvolverStage {
         const ctx = this.deps.context;
         const dry = ctx.createGain();
         const wet = ctx.createGain();
+        // ir 读不到 / 解不开：整段直通（干声 1、湿声 0）
+        dry.gain.value = ir ? node.dry : 1;
+        wet.gain.value = ir ? node.wet * comp : 0;
+        const stage: IConvolverStage = {
+            kind: 'convolver',
+            node,
+            dry,
+            wet,
+            hasIr: !!ir,
+            comp,
+            nodes: [],
+        };
+        // comp = 0（ir 频谱溢出）：不接 ConvolverNode（GainNode 的 0 × Inf 仍是 NaN），只出干声；改 wet 也不接
+        if (ir && comp === 0) return stage;
         const convolver = ctx.createConvolver();
         // 归一化直接用规范的 ConvolverNode.normalize（Android 端按同一公式实现）
         convolver.normalize = node.normalize;
         if (ir) convolver.buffer = ir;
-        // ir 读不到 / 解不开：整段直通（干声 1、湿声 0）
-        dry.gain.value = ir ? node.dry : 1;
-        wet.gain.value = ir ? node.wet : 0;
         convolver.connect(wet);
-        return { kind: 'convolver', node, dry, wet, hasIr: !!ir, nodes: [convolver] };
+        stage.nodes.push(convolver);
+        return stage;
     }
 
     // ─── 同步参数 ───
@@ -425,7 +454,11 @@ export class EffectGraph {
                 stage.node = segment.node;
                 if (stage.hasIr) {
                     stage.dry.gain.setTargetAtTime(segment.node.dry, now, SMOOTHING_SECONDS);
-                    stage.wet.gain.setTargetAtTime(segment.node.wet, now, SMOOTHING_SECONDS);
+                    stage.wet.gain.setTargetAtTime(
+                        segment.node.wet * stage.comp,
+                        now,
+                        SMOOTHING_SECONDS,
+                    );
                 }
             }
         });

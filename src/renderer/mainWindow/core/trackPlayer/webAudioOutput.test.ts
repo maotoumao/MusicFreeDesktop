@@ -46,7 +46,10 @@ function installFakes(opts: IFakeOptions) {
         pause() {
             this.paused = true;
         }
-        async setSinkId() {}
+        async setSinkId(id: string) {
+            log.push(`sink:${id}`);
+            if (id === 'gone') throw new Error('NotFoundError');
+        }
         addEventListener() {}
     }
     Object.assign(globalThis, { AudioContext: FakeContext, Audio: FakeAudio });
@@ -81,5 +84,21 @@ describe('WebAudioOutput.attach', () => {
         output.dispose();
         assert.equal(disposed, 1);
         assert.equal(output.isAttached, false);
+    });
+});
+
+describe('WebAudioOutput.setSinkId（Electron 22 流出口）', () => {
+    it('切到不可用的设备失败：抛错，并立即退回系统默认（Chromium 108 失败后会一直无声）', async () => {
+        const audio = installFakes({ supportsSink: false });
+        const output = new WebAudioOutput(audio);
+        output.attach();
+        await new Promise((r) => setTimeout(r, 0));
+        log.length = 0;
+        await assert.rejects(output.setSinkId('gone'));
+        assert.deepEqual(log, ['sink:gone', 'sink:']);
+        // 退回默认已生效：再选「系统默认」不重复设置
+        log.length = 0;
+        await output.setSinkId('');
+        assert.deepEqual(log, []);
     });
 });

@@ -1,9 +1,12 @@
 /**
  * EffectGraph 的故障路径（用假 Web Audio 只看连线与增益）：
- * 接手干声直连、建图失败不哑、ir 读不到整段直通且下次重试、processorerror 后整段直通
+ * 接手干声直连、建图失败不哑、ir 读不到整段直通且下次重试、processorerror 后整段直通；
+ * 卷积段湿声乘峰值补偿（真实引擎 wasm 算 comp）
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'fs';
+import path from 'path';
 import type { EffectChain, EffectNode } from '@common/audioEffect/types';
 import { EffectGraph } from './effectGraph';
 
@@ -57,9 +60,16 @@ class FakeWorkletNode extends FakeNode {
 }
 (globalThis as unknown as { AudioWorkletNode: unknown }).AudioWorkletNode = FakeWorkletNode;
 
-function fakeContext(opts: { failGainAfter?: number } = {}) {
+interface ICtxOpts {
+    failGainAfter?: number;
+    /** decodeAudioData 的结果（缺省为不带数据的假 buffer） */
+    decoded?: unknown;
+}
+
+function fakeContext(opts: ICtxOpts = {}) {
     let gains = 0;
     return {
+        convolvers: [] as FakeConvolver[],
         currentTime: 0,
         audioWorklet: { addModule: async () => {} },
         createGain() {
@@ -68,8 +78,13 @@ function fakeContext(opts: { failGainAfter?: number } = {}) {
             }
             return new FakeGain('gain');
         },
-        createConvolver: () => new FakeConvolver('convolver'),
-        decodeAudioData: async () => ({ duration: 0.1, numberOfChannels: 1, length: 4800 }),
+        createConvolver() {
+            const node = new FakeConvolver('convolver');
+            this.convolvers.push(node);
+            return node;
+        },
+        decodeAudioData: async () =>
+            opts.decoded ?? { duration: 0.1, numberOfChannels: 1, length: 4800 },
     };
 }
 
@@ -121,7 +136,7 @@ const conv = (ir: string) => ({
 const gain = { id: 'g', type: 'gain', bypass: false, db: -6 };
 
 function setup(
-    ctxOpts: { failGainAfter?: number } = {},
+    ctxOpts: ICtxOpts = {},
     loadIr = async (): Promise<ArrayBuffer | null> => null,
     engine: WebAssembly.Module | null = {} as WebAssembly.Module,
 ) {
@@ -138,7 +153,7 @@ function setup(
         loadEngine: async (): Promise<WebAssembly.Module | null> => engine,
         loadIr,
     };
-    return { input, output, deps };
+    return { input, output, deps, context };
 }
 
 describe('EffectGraph 故障路径', () => {
@@ -230,5 +245,107 @@ describe('EffectGraph 故障路径', () => {
         graph.update(chain(gain));
         await settled(graph);
         assert.equal(audible(input, output), false);
+    });
+});
+
+describe('EffectGraph 卷积湿声峰值补偿', () => {
+    const engine = new WebAssembly.Module(
+        fs.readFileSync(path.resolve(__dirname, '../../native_modules/AudioFx/AudioFx.wasm')),
+    );
+    const SR = 48000;
+    /** 99 Hz 共振 + 弱 2.5 kHz：normalize 后 comp ≈ −15.054 dB（引擎仓库 Python 参考值） */
+    const resonant = Float32Array.from({ length: SR }, (_, i) => {
+        const low = Math.exp(-i / (0.3 * SR)) * Math.sin((2 * Math.PI * 99 * i) / SR);
+        const high = 0.05 * Math.exp(-i / (0.05 * SR)) * Math.sin((2 * Math.PI * 2500 * i) / SR);
+        return low + high;
+    });
+    const decoded = {
+        sampleRate: SR,
+        length: SR,
+        numberOfChannels: 1,
+        duration: 1,
+        getChannelData: () => resonant,
+    };
+    const COMP = 10 ** (-15.054 / 20);
+    const near = (a: number, b: number) => Math.abs(a - b) <= b * 0.006; // ≈ 0.05 dB
+
+    /** 卷积段的湿声 / 干声增益：湿声 = 卷积节点的唯一出口，干声 = 另一个接到同一汇合点的增益 */
+    function stageGains(convolver: FakeConvolver, input: FakeNode) {
+        const wet = [...convolver.outs][0] as FakeGain;
+        const merge = [...wet.outs][0];
+        const seen = new Set<FakeNode>();
+        let dry: FakeGain | undefined;
+        const walk = (n: FakeNode) => {
+            if (seen.has(n)) return;
+            seen.add(n);
+            if (n !== wet && n instanceof FakeGain && n.outs.has(merge)) dry = n;
+            n.outs.forEach(walk);
+        };
+        walk(input);
+        return { wet, dry: dry! };
+    }
+
+    it('湿声 = wet·comp；只改 wet / dry 时（同步参数）保留 comp，干声不乘', async () => {
+        const { input, deps, context } = setup({ decoded }, async () => new ArrayBuffer(8), engine);
+        const graph = new EffectGraph(deps);
+        const node = { ...conv('file:///a.wav'), normalize: true, wet: 1, dry: 0.5 };
+        graph.update(chain(gain, node, gain));
+        await settled(graph);
+        const convolver = context.convolvers[context.convolvers.length - 1];
+        const { wet, dry } = stageGains(convolver, input);
+        assert.ok(near(wet.gain.value, COMP), `wet ${wet.gain.value}, comp ${COMP}`);
+        assert.equal(dry.gain.value, 0.5);
+
+        graph.update(chain(gain, { ...node, wet: 0.4, dry: 0.8 }, gain));
+        await settled(graph);
+        assert.equal(context.convolvers.length, 1); // 结构没变：没有重建
+        assert.ok(near(wet.gain.value, 0.4 * COMP), `wet ${wet.gain.value}`);
+        assert.equal(dry.gain.value, 0.8);
+        graph.destroy();
+    });
+
+    it('改 normalize 重建卷积段，按新 normalize 重算 comp', async () => {
+        // 2 倍单位冲激：normalize 关时 G = +6 dB → comp = 10^(3/20) / 2；normalize 开时平坦 → 1
+        const impulse2 = new Float32Array(SR);
+        impulse2[0] = 2;
+        const loud = { ...decoded, getChannelData: () => impulse2 };
+        const { input, deps, context } = setup(
+            { decoded: loud },
+            async () => new ArrayBuffer(8),
+            engine,
+        );
+        const graph = new EffectGraph(deps);
+        const node = { ...conv('file:///a.wav'), normalize: false, wet: 0.5 };
+        graph.update(chain(gain, node, gain));
+        await settled(graph);
+        const rawWet = stageGains(context.convolvers[0], input).wet.gain.value;
+        assert.ok(Math.abs(rawWet - (0.5 * 10 ** (3 / 20)) / 2) < 1e-6, `wet ${rawWet}`);
+        graph.update(chain(gain, { ...node, normalize: true }, gain));
+        await settled(graph);
+        const rebuilt = context.convolvers[1];
+        assert.equal(rebuilt.normalize, true);
+        assert.equal(stageGains(rebuilt, input).wet.gain.value, 0.5);
+        graph.destroy();
+    });
+
+    it('comp = 0（极大的有限 ir，频谱溢出）：不建 ConvolverNode，干声可达输出；改 wet 仍不接', async () => {
+        const huge = new Float32Array(512).fill(1e37);
+        const hugeIr = { ...decoded, length: 512, duration: 512 / SR, getChannelData: () => huge };
+        const { input, output, deps, context } = setup(
+            { decoded: hugeIr },
+            async () => new ArrayBuffer(8),
+            engine,
+        );
+        const graph = new EffectGraph(deps);
+        const node = { ...conv('file:///a.wav'), normalize: false, wet: 1, dry: 0.7 };
+        graph.update(chain(gain, node, gain));
+        await settled(graph);
+        assert.equal(context.convolvers.length, 0);
+        assert.equal(audible(input, output), true);
+        graph.update(chain(gain, { ...node, wet: 0.3 }, gain));
+        await settled(graph);
+        assert.equal(context.convolvers.length, 0);
+        assert.equal(audible(input, output), true);
+        graph.destroy();
     });
 });

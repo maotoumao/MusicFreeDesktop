@@ -44,7 +44,7 @@ export function EffectCard({ disabled }: EffectCardProps) {
 
     return (
         <SectionCard
-            title={t('audio_effect.title')}
+            title={t('audio_effect.effect_section')}
             actions={
                 <>
                     <Button

@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileDown, RotateCcw } from 'lucide-react';
-import { graphicEqNode } from '@common/audioEffect/compose';
+import { graphicEqNode, normalizeGraphicGains } from '@common/audioEffect/compose';
 import { GRAPHIC_EQ } from '@common/audioEffect/limits';
+import { nodesResponseDb } from '@common/audioEffect/response';
 import audioEffect from '@renderer/mainWindow/core/audioEffect';
 import { useEqPresets, useEqualizer } from '@renderer/mainWindow/core/audioEffect/hooks';
 import { Button } from '@renderer/mainWindow/components/ui/Button';
@@ -23,7 +24,7 @@ interface EqualizerCardProps {
 /**
  * EqualizerCard — 均衡器：预设选择、频响曲线、10 段滑块
  *
- * 选着音效包里的均衡预设（参数均衡）时，曲线画预设本身，滑块停用；选「自定义」才能逐段调。
+ * 选着音效包里的均衡预设（参数均衡）时，滑块停用并显示预设曲线在各频段的增益；选「自定义」才能逐段调。
  */
 export function EqualizerCard({ disabled }: EqualizerCardProps) {
     const { t } = useTranslation();
@@ -37,6 +38,14 @@ export function EqualizerCard({ disabled }: EqualizerCardProps) {
     const curveNodes = useMemo(
         () => (selected && isPackPreset ? selected.nodes : [graphicEqNode(eq.gains)]),
         [selected, isPackPreset, eq.gains],
+    );
+
+    const sliderGains = useMemo(
+        () =>
+            isPackPreset
+                ? normalizeGraphicGains(nodesResponseDb(curveNodes, GRAPHIC_EQ.freqs))
+                : eq.gains,
+        [isPackPreset, curveNodes, eq.gains],
     );
 
     const handleExport = () => {
@@ -101,7 +110,7 @@ export function EqualizerCard({ disabled }: EqualizerCardProps) {
                     {GRAPHIC_EQ.freqs.map((freq, i) => (
                         <BandSlider
                             key={freq}
-                            value={eq.gains[i] ?? 0}
+                            value={sliderGains[i] ?? 0}
                             min={GRAPHIC_EQ.minGain}
                             max={GRAPHIC_EQ.maxGain}
                             caption={freqLabel(freq)}

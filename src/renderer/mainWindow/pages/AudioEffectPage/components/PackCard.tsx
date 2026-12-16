@@ -127,7 +127,7 @@ export function PackCard({ disabled }: PackCardProps) {
                                             <Badge>
                                                 {preset.kind === 'eq'
                                                     ? t('audio_effect.kind_eq')
-                                                    : t('audio_effect.title')}
+                                                    : t('audio_effect.kind_effect')}
                                             </Badge>
                                             <span
                                                 className="p-audio-effect__pack-preset-name"

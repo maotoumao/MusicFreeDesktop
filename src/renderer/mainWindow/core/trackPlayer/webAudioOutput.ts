@@ -168,7 +168,22 @@ export class WebAudioOutput implements IAudioEffectHost {
         const sink = this.streamSink;
         if (!sink || this.appliedSinkId === this.sinkId) return;
         const target = this.sinkId;
-        await sink.setSinkId(target);
-        this.appliedSinkId = target;
+        try {
+            await sink.setSinkId(target);
+            this.appliedSinkId = target;
+        } catch (err) {
+            // Chromium 108（Electron 22）：MediaStream 出口 setSinkId 失败后会一直无声，
+            // 直到再有一次成功的 setSinkId；这里立即退回系统默认，避免切设备失败后静音
+            this.appliedSinkId = null;
+            if (target) {
+                await sink.setSinkId('').then(
+                    () => {
+                        this.appliedSinkId = '';
+                    },
+                    () => {},
+                );
+            }
+            throw err;
+        }
     }
 }
