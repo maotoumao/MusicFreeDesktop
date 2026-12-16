@@ -22,7 +22,7 @@ export interface IAudioEffectSlot {
 }
 
 /**
- * 音效引擎：loading = 还没就绪（懒加载：首次开启 / 打开音效页 / 导入时才加载）；
+ * 音效引擎：loading = 还没就绪（懒加载：首次有实际处理的链 / 启动时选着内置音效 / 打开音效页 / 导入时才加载）；
  * unavailable = 没有引擎或加载失败（音效直通、不能导入）
  */
 export interface IAudioEffectEngineState {
@@ -38,8 +38,8 @@ export const builtinEffectPresetsAtom = atom<IAudioEffectPreset[]>((get) =>
     get(engineAtom).builtins.map(builtinEffectPreset),
 );
 
-/** 总开关 */
-export const enabledAtom = atom(false);
+/** 当前编排出的链有实际处理（非空）；均衡「原声」+ 音效「无」时为 false，即音效关闭 */
+export const activeAtom = atom(false);
 
 /** 均衡器：10 段曲线（拖动中实时更新）、选中的均衡预设、自定义曲线快照 */
 export const eqAtom = atom<IAudioEffectEqConfig>({ gains: GRAPHIC_EQ.freqs.map(() => 0) });

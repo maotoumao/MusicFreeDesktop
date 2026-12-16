@@ -5,10 +5,10 @@ import { useAtomValue } from 'jotai/react';
 import type { IAudioEffectEqConfig } from '@appTypes/infra/appConfig';
 import type { IInstalledEffectPack } from '@appTypes/infra/effectPack';
 import {
+    activeAtom,
     effectAtom,
     engineAtom,
     effectPresetsAtom,
-    enabledAtom,
     eqAtom,
     eqPresetsAtom,
     importingAtom,
@@ -24,8 +24,15 @@ export type { IAudioEffectEngineState, IAudioEffectPreset, IAudioEffectSlot, IPe
 
 /** 音效引擎状态与内置音效清单 */
 export const useEffectEngine = (): IAudioEffectEngineState => useAtomValue(engineAtom);
-/** 总开关 */
-export const useAudioEffectEnabled = (): boolean => useAtomValue(enabledAtom);
+/**
+ * 音效是否生效：编排出的链非空（均衡「原声」+ 音效「无」时为 false）；
+ * 引擎不可用时实际是直通，也算不生效（此时卡片都停用，用户切不回原声，不该显示成开着）
+ */
+export const useAudioEffectActive = (): boolean => {
+    const active = useAtomValue(activeAtom);
+    const { status } = useAtomValue(engineAtom);
+    return active && status !== 'unavailable';
+};
 /** 均衡器：gains / presetId（undefined = 自定义曲线） */
 export const useEqualizer = (): IAudioEffectEqConfig => useAtomValue(eqAtom);
 /** 音效槽：presetId（undefined = 无）/ 各预设旋钮值 */

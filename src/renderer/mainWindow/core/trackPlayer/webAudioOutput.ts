@@ -1,9 +1,9 @@
 /**
  * WebAudioOutput — 播放器的 Web Audio 输出接缝（音效模块的接入点）
  *
- * 按需接入：音效第一次开启时才创建 AudioContext 并 createMediaElementSource(audio)；
+ * 按需接入：音效第一次编排出非空链时才创建 AudioContext 并 createMediaElementSource(audio)；
  * 从没用过音效的用户，播放链路保持 <audio> 直出不变。接入后不可撤销（Web Audio 的限制），
- * 关闭音效由音效模块在图内旁路直连。
+ * 之后切回「原声 + 无」由音效模块在图内旁路直连。
  *
  * 接入顺序：先建好出口（AudioContext、Electron 22 的流出口），最后才接管 <audio>；
  * 接管后第一条连接是干声直通 source → 出口，音效图建好后再由它接手（建图失败就一直是干声，不会哑）。

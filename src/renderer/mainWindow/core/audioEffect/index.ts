@@ -1,10 +1,11 @@
 /**
  * AudioEffect — 主窗口音效的业务门面（界面只经这里读写）
  *
- * 状态的真相在 appConfig（`audioEffect.enabled / eq / effect / packs`），atoms 是它的反应式镜像；
+ * 状态的真相在 appConfig（`audioEffect.eq / effect / packs`），atoms 是它的反应式镜像；
  * 每次改动：更新 atom →（需要时）落库 → 用共用核心 composeChain 编排成扁平链 → EffectGraph.update。
  * 拖动（均衡滑块、旋钮）只更新 atom 和图，松手时调 commit* 落库。
- * Web Audio 按需接入：总开关第一次打开时才接入播放器，此前播放链路完全不变。
+ * 没有总开关：均衡「原声」+ 音效「无」编排出空链（直通），就是关闭音效。
+ * Web Audio 按需接入：第一次编排出非空链时才接入播放器，此前播放链路完全不变。
  */
 import { getDefaultStore } from 'jotai';
 import { composeChain, type ComposeState } from '@common/audioEffect/compose';
@@ -25,9 +26,9 @@ import { EffectEngineLoader, type IEffectEngine } from './engine';
 import { EffectPackLibrary } from './packLibrary';
 import { readEffectConfig, readEqConfig, toEffectConfig } from './settings';
 import {
+    activeAtom,
     builtinEffectPresetsAtom,
     effectAtom,
-    enabledAtom,
     engineAtom,
     eqAtom,
     type IAudioEffectPreset,
@@ -67,19 +68,21 @@ class AudioEffect {
         () => this.loadEngine().then((e) => e?.support ?? null),
     );
 
-    /** 启动装配：同步读回设置（不等引擎、不等包索引核对）；总开关是开的就接入并应用 */
+    /** 启动装配：同步读回设置（不等引擎、不等包索引核对）；编排出非空链就接入并应用 */
     setup(deps: { host: IAudioEffectHost }): void {
         this.host = deps.host;
-        store.set(enabledAtom, appConfig.getConfigByKey('audioEffect.enabled') === true);
         store.set(eqAtom, readEqConfig(appConfig.getConfigByKey('audioEffect.eq')));
         store.set(effectAtom, readEffectConfig(appConfig.getConfigByKey('audioEffect.effect')));
         this.library.setup();
         this.dropMissingPresets();
         this.apply();
+        // 选着内置音效：引擎给出清单前编排不出来（均衡是原声时链为空、不会接入），启动时就加载
+        const effectId = store.get(effectAtom).presetId;
+        if (effectId && isBuiltinEffectId(effectId)) this.loadEngine().catch(() => {});
     }
 
     /**
-     * 加载引擎（懒加载，只做一次）：首次开启音效、打开音效页、导入时调用。
+     * 加载引擎（懒加载，只做一次）：音效图首次需要引擎、启动时选着内置音效、打开音效页、导入时调用。
      * 就绪后界面能列出内置音效；再核对选中的音效并重新编排
      */
     loadEngine(): Promise<IEffectEngine | null> {
@@ -110,14 +113,6 @@ class AudioEffect {
         return (await this.graph?.takeStats()) ?? undefined;
     }
 
-    // ─── 总开关 ───
-
-    setEnabled(enabled: boolean): void {
-        store.set(enabledAtom, enabled);
-        appConfig.setConfig({ 'audioEffect.enabled': enabled });
-        this.apply();
-    }
-
     // ─── 均衡器 ───
 
     /** 拖动某段（dB，夹到 ±12）：实时生效、不落库；选着预设时转为自定义曲线 */
@@ -128,19 +123,6 @@ class AudioEffect {
         const gains = [...eq.gains];
         gains[index] = clamp(db, GRAPHIC_EQ.minGain, GRAPHIC_EQ.maxGain);
         store.set(eqAtom, { gains, customGains: eq.customGains });
-        this.turnOnIfOff();
-        this.apply();
-    }
-
-    /** 整条曲线（如重置为全 0）：转为自定义并落库 */
-    setEqGains(gains: readonly number[]): void {
-        const eq = store.get(eqAtom);
-        const next = GRAPHIC_EQ.freqs.map((_, i) => {
-            const g = gains[i];
-            return Number.isFinite(g) ? clamp(g, GRAPHIC_EQ.minGain, GRAPHIC_EQ.maxGain) : 0;
-        });
-        store.set(eqAtom, { gains: next, customGains: eq.customGains });
-        this.commitEq();
         this.apply();
     }
 
@@ -161,13 +143,11 @@ class AudioEffect {
             // 回到自定义曲线：恢复快照，快照本身保留（与 Android selectEqCustom 一致）
             const custom = eq.customGains ?? eq.gains;
             next = { gains: [...custom], customGains: eq.customGains };
-            this.turnOnIfOff();
         } else {
             if (this.getPreset(presetId)?.kind !== 'eq') return;
             const customGains = eq.presetId ? eq.customGains : [...eq.gains];
             const curve = builtinEqCurve(presetId);
             next = { gains: curve ? [...curve] : eq.gains, presetId, customGains };
-            this.turnOnIfOff();
         }
         store.set(eqAtom, next);
         this.commitEq();
@@ -181,10 +161,7 @@ class AudioEffect {
         const effect = store.get(effectAtom);
         if (presetId !== null && this.getPreset(presetId)?.kind !== 'effect') return;
         const next: IAudioEffectSlot = { knobs: effect.knobs };
-        if (presetId) {
-            next.presetId = presetId;
-            this.turnOnIfOff();
-        }
+        if (presetId) next.presetId = presetId;
         store.set(effectAtom, next);
         this.commitEffect();
         this.apply();
@@ -290,13 +267,6 @@ class AudioEffect {
 
     // ─── 内部 ───
 
-    /** 编辑即开启：总开关关着时拖曲线、选预设会顺手打开 */
-    private turnOnIfOff(): void {
-        if (store.get(enabledAtom)) return;
-        store.set(enabledAtom, true);
-        appConfig.setConfig({ 'audioEffect.enabled': true });
-    }
-
     /**
      * 选中的预设已不存在（包被删、引擎不再提供该内置音效）→ 回落为无，并落库；
      * 内置音效要等引擎就绪、包预设要等索引核对完才能判断，此前保留用户的选择
@@ -323,9 +293,7 @@ class AudioEffect {
     }
 
     private apply(): void {
-        const enabled = store.get(enabledAtom);
         const state: ComposeState = {
-            enabled,
             eq: store.get(eqAtom),
             effect: store.get(effectAtom),
         };
@@ -339,9 +307,10 @@ class AudioEffect {
                 return effect ? builtinPeakGainDb(effect) : 0;
             },
         );
+        store.set(activeAtom, chain.nodes.length > 0);
         if (!this.graph) {
-            // 从没开过音效：不接入，播放链路保持原样；接入或建图失败过就不再试（播放保持干声）
-            if (!enabled || !this.host || this.attachFailed) return;
+            // 还没出过非空链：不接入，播放链路保持原样；接入或建图失败过就不再试（播放保持干声）
+            if (chain.nodes.length === 0 || !this.host || this.attachFailed) return;
             this.graph = this.createGraph(this.host);
             if (!this.graph) return;
         }

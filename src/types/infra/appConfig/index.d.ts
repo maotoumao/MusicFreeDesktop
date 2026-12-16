@@ -57,8 +57,6 @@ interface _IAppConfig {
     /** 设备变化时 */
     'playMusic.whenDeviceRemoved': 'pause' | 'play';
 
-    /** 音效总开关 */
-    'audioEffect.enabled': boolean;
     /** 均衡器 */
     'audioEffect.eq': IAudioEffectEqConfig;
     /** 音效 */

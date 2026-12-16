@@ -4,7 +4,7 @@
 //
 // BEM Block: p-audio-effect
 //
-// 布局参照设置页：顶部标题 + 总开关不滚动，下方三张卡片独立滚动。
+// 布局参照设置页：顶部标题 + 导出按钮不滚动，下方三张卡片独立滚动。
 // 卡片观感与设置页 p-setting__card 一致。
 // 曲线高度、滑块高度、轨道 / 拇指尺寸、旋钮栅格列宽是本页专用的版式尺寸，没有对应的全局变量，直接写死。
 
@@ -14,7 +14,7 @@
     height: 100%;
     animation: fade-in var(--duration-normal) ease;
 
-    // ── 顶部非滚动区：标题 + 总开关 ──
+    // ── 顶部非滚动区：标题 + 导出当前均衡 ──
 
     &__header {
         flex-shrink: 0;
@@ -30,17 +30,6 @@
         font-weight: var(--font-weight-bold);
         color: var(--color-text-primary);
         line-height: var(--text-title-leading);
-    }
-
-    &__switch {
-        display: flex;
-        align-items: center;
-        gap: var(--space-3);
-    }
-
-    &__switch-label {
-        font-size: var(--text-body-size);
-        color: var(--color-text-secondary);
     }
 
     // ── 滚动内容 ──

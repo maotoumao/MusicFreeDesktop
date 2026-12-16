@@ -27,7 +27,7 @@ import {
     useRepeatMode,
 } from '@renderer/mainWindow/core/trackPlayer/hooks';
 import { REPEAT_MODE_MAP } from '@renderer/common/repeatModeMap';
-import { useAudioEffectEnabled } from '@renderer/mainWindow/core/audioEffect/hooks';
+import { useAudioEffectActive } from '@renderer/mainWindow/core/audioEffect/hooks';
 import { RoutePaths } from '@renderer/mainWindow/routes';
 import { Artwork } from '../../ui/Artwork';
 import { Marquee } from '../../ui/Marquee';
@@ -59,7 +59,7 @@ export default function PlayerBar() {
     const playerState = usePlayerState();
     const repeatMode = useRepeatMode();
     const navigate = useNavigate();
-    const audioEffectEnabled = useAudioEffectEnabled();
+    const audioEffectActive = useAudioEffectActive();
 
     const [enableDesktopLyric] = useConfigValue('lyric.enableDesktopLyric');
 
@@ -185,7 +185,7 @@ export default function PlayerBar() {
                 {/* ── 右侧: 工具 ── */}
                 <div className="l-player-bar__right">
                     <button
-                        className={cn('l-player-bar__ctrl-btn', audioEffectEnabled && 'is-active')}
+                        className={cn('l-player-bar__ctrl-btn', audioEffectActive && 'is-active')}
                         type="button"
                         title={t('audio_effect.title')}
                         onClick={() => navigate(`/${RoutePaths.AudioEffect}`)}

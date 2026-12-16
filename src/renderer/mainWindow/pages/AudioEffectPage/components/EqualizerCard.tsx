@@ -1,20 +1,15 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileDown, RotateCcw } from 'lucide-react';
 import { graphicEqNode, normalizeGraphicGains } from '@common/audioEffect/compose';
 import { GRAPHIC_EQ } from '@common/audioEffect/limits';
 import { nodesResponseDb } from '@common/audioEffect/response';
 import audioEffect from '@renderer/mainWindow/core/audioEffect';
 import { useEqPresets, useEqualizer } from '@renderer/mainWindow/core/audioEffect/hooks';
-import { Button } from '@renderer/mainWindow/components/ui/Button';
 import { Chip } from '@renderer/mainWindow/components/ui/Chip';
-import { useExportEffectPack } from '../hooks/useExportEffectPack';
 import { freqLabel, presetLabel } from '../lib/presetLabel';
 import { BandSlider } from './BandSlider';
 import { ResponseCurve } from './ResponseCurve';
 import { SectionCard } from './SectionCard';
-
-const ZERO_GAINS = GRAPHIC_EQ.freqs.map(() => 0);
 
 interface EqualizerCardProps {
     /** 引擎不可用：整块不可操作 */
@@ -30,7 +25,6 @@ export function EqualizerCard({ disabled }: EqualizerCardProps) {
     const { t } = useTranslation();
     const eq = useEqualizer();
     const presets = useEqPresets();
-    const exportPack = useExportEffectPack();
 
     const selected = eq.presetId ? presets.find((p) => p.id === eq.presetId) : undefined;
     const isPackPreset = selected?.packId !== undefined;
@@ -48,39 +42,8 @@ export function EqualizerCard({ disabled }: EqualizerCardProps) {
         [isPackPreset, curveNodes, eq.gains],
     );
 
-    const handleExport = () => {
-        const defaultName = selected
-            ? presetLabel(t, selected)
-            : t('audio_effect.custom_export_name');
-        exportPack(defaultName, (destPath, name) => audioEffect.exportCurrentEq(destPath, name));
-    };
-
     return (
-        <SectionCard
-            title={t('audio_effect.equalizer')}
-            actions={
-                <>
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={<RotateCcw width={14} height={14} />}
-                        disabled={disabled}
-                        onClick={() => audioEffect.setEqGains(ZERO_GAINS)}
-                    >
-                        {t('audio_effect.reset')}
-                    </Button>
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={<FileDown width={14} height={14} />}
-                        disabled={disabled}
-                        onClick={handleExport}
-                    >
-                        {t('audio_effect.export')}
-                    </Button>
-                </>
-            }
-        >
+        <SectionCard title={t('audio_effect.equalizer')}>
             <div className="p-audio-effect__chips">
                 <Chip
                     label={t('audio_effect.custom')}
