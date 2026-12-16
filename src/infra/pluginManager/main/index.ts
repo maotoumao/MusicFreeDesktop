@@ -166,10 +166,10 @@ class PluginManager {
     ): Promise<import('@appTypes/infra/pluginManager').IGetMediaSourceResult | null> {
         await this.pluginsReadyPromise;
         const plugin = this.findPluginByPlatform(musicItem.platform);
-        if (!plugin) return null;
-        const resolvedHash = this.resolveSourceRedirectHash(plugin.hash);
+        // 找不到插件时 hash 为空，adapter 直接按下载规则用条目自带的音源
+        const hash = plugin ? this.resolveSourceRedirectHash(plugin.hash) : '';
         return getMediaSourceAdapter(
-            { musicItem, quality, qualityOrder, qualityFallbackOrder, hash: resolvedHash },
+            { musicItem, quality, qualityOrder, qualityFallbackOrder, hash, downloadable: true },
             (p) => this.callPluginMethod(p),
         );
     }
@@ -411,7 +411,7 @@ class PluginManager {
 
         // afterCall：标准化输出
         if (normalizer?.afterCall) {
-            result = normalizer.afterCall(result, pluginPlatform, args);
+            result = normalizer.afterCall(result, pluginPlatform, args, instance);
         }
 
         return result;

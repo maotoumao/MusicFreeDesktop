@@ -1,4 +1,5 @@
 declare namespace IPlugin {
+    /** 单音质音源：getMediaSource 返回值，也是 IMusicItem.source[音质] 的内嵌形态（字段与 Android MediaSource 一致） */
     export interface IMediaSourceResult {
         headers?: Record<string, string>;
         /** 兜底播放 */
@@ -7,6 +8,20 @@ declare namespace IPlugin {
         userAgent?: string;
         /** 音质 */
         quality?: IMusic.IQualityKey;
+        /** 文件大小 */
+        size?: number;
+        /** URL 复用时长（秒）：< 0 或 Infinity 永久，0 不缓存，不填默认 10 分钟；替代插件级 cacheControl */
+        maxAge?: number;
+        /**
+         * 积分响度（LUFS，ITU-R BS.1770 门限积分，整首）：这条 url 解码后、任何播放增益与音效之前的测量值。
+         * 拿不到就不填，不用 0 占位；接收范围 −70 ~ 0，越界按未知处理
+         */
+        loudness?: number;
+        /**
+         * 峰值（dBFS）：全部声道、整首的最大绝对峰值，最好是 true peak，sample peak 也可以。
+         * 可单独提供；0 表示满幅而非未知；接收范围 −60 ~ +6，越界按未知处理
+         */
+        peak?: number;
     }
 
     export interface ISearchResult<T extends IMedia.SupportMediaType> {
@@ -83,7 +98,7 @@ declare namespace IPlugin {
         defaultSearchType?: IMedia.SupportMediaType;
         /** 有效搜索类型 */
         supportedSearchType?: ICommon.SupportMediaType[];
-        /** 插件缓存控制 */
+        /** @deprecated 插件缓存控制，改用 getMediaSource 结果的 maxAge */
         cacheControl?: 'cache' | 'no-cache' | 'no-store';
         /** 插件作者 */
         author?: string;

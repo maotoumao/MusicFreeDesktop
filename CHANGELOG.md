@@ -39,6 +39,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 新增「开发者」小节，仅入更新日志和 Release，不进弹窗；纯开发者版可发版。
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
 - 新增自研 DSP 音效引擎，桌面端随包提供预编译 WebAssembly；音效包 `.mfeffect` 为 ZIP，内含 `manifest.json` 和 WAV 文件。
+- 插件协议与 Android 对齐：`MediaSource` 新增可选字段 `loudness`（积分响度 LUFS，接收 −70～0）和 `peak`（峰值 dBFS，接收 −60～+6），越界或非有限数按未知处理，目前只校验并随播放和下载的解析结果透传；补齐 `size` / `maxAge` 字段，`getMediaSource` 结果按协议字段规整、保留插件直接返回的 `userAgent`；支持歌曲内嵌音源 `source[quality]`；播放解析按 `maxAge` 缓存 URL（没给时回退插件级 `cacheControl`，默认 10 分钟）；取源加单次 10 秒、整次 20 秒超时，下载只选 http(s) 直链。
 
 ### Added
 
@@ -67,6 +68,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Add Developers section: changelog and GitHub Release only, not app dialog; dev-only releases work.
 - Warn without blocking release when entries exceed 40 Chinese or 100 English characters.
 - The in-house DSP engine ships as prebuilt WebAssembly. `.mfeffect` packs are ZIPs with `manifest.json` and WAV files.
+- Plugin protocol aligned with Android: `MediaSource` gains optional `loudness` (integrated LUFS, accepted −70 to 0) and `peak` (dBFS, accepted −60 to +6); out-of-range or non-finite values count as unknown, and for now they are only validated and carried through playback and download sources. Also adds `size` / `maxAge`, normalizes `getMediaSource` results to the protocol fields while keeping a plugin-supplied `userAgent`, supports embedded `source[quality]` on music items, and caches playback URLs by `maxAge` (falling back to the plugin-level `cacheControl`, 10 minutes by default). Source resolving now times out at 10 s per call and 20 s overall, and downloads only pick http(s) direct links.
 
 ---
 

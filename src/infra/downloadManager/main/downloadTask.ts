@@ -31,6 +31,13 @@ const MIME_TO_EXT: Record<string, string> = {
     'audio/x-wav': '.wav',
 };
 
+/** HLS / DASH 清单的 MIME：不是音频文件，下载到的只是一份播放列表 */
+const STREAM_MANIFEST_MIMES = [
+    'application/vnd.apple.mpegurl',
+    'application/x-mpegurl',
+    'application/dash+xml',
+];
+
 /** 按文件内容识别音频格式对应的扩展名；无法识别时返回 null */
 async function detectAudioExt(filePath: string): Promise<string | null> {
     try {
@@ -129,6 +136,15 @@ export class DownloadTask {
                 decompress: false,
             });
             responseData = response.data;
+            // 没有后缀的流接口也可能返回 HLS / DASH 清单：按响应类型拦下，按下载失败处理
+            const contentType = String(response.headers['content-type'] ?? '')
+                .split(';')[0]
+                .trim()
+                .toLowerCase();
+            if (STREAM_MANIFEST_MIMES.includes(contentType)) {
+                response.data.destroy();
+                throw new Error(`Not an audio file: ${contentType}`);
+            }
 
             // 4. 解析总大小（压缩响应的长度、进度都按接收到的压缩字节计）
             const encoding = String(response.headers['content-encoding'] ?? '')

@@ -39,6 +39,7 @@ import { withShownArtwork, withoutInvalidArtwork } from '@common/musicItemToSlim
 import { FILE_NAME_TEMPLATES, IPC } from '../common/constant';
 import { DownloadTask } from './downloadTask';
 import { fetchCover } from './fetchCover';
+import { isSameSourceKind, restartTempFile } from './restartTempFile';
 
 /** 退出时等待收尾中的下载的最长时间（毫秒） */
 const DISPOSE_WAIT_MS = 3000;
@@ -457,7 +458,11 @@ class DownloadManager {
     /**
      * @param prepare 上一次执行结束后、入队前要做的准备（如重试时删除旧临时文件）
      */
-    private enqueueTask(task: IDownloadTask, prepare?: () => Promise<void>): void {
+    private enqueueTask(
+        task: IDownloadTask,
+        prepare?: () => Promise<void>,
+        previousSource?: string | null,
+    ): void {
         // 捕获当前世代号，回调执行时比对——若不一致说明中间发生过 pause/remove
         const generation = this.taskGeneration.get(task.id) ?? 0;
 
@@ -480,6 +485,7 @@ class DownloadManager {
             let musicItem = safeParse<IMusic.IMusicItem>(task.musicItemRaw ?? '');
             // 歌单条目的列表封面：完整数据缺封面时只用于写文件标签，不写回库（写回会覆盖下载过程中别处写入的新封面）
             let shownArtwork: unknown;
+            let sameSource = true;
             if (musicItem && !task.mediaSource) {
                 // slim 对象解析：插件 getMediaSource 可能依赖完整字段，从 DB 查询 raw JSON
                 if ((musicItem as any)[INTERNAL_SLIM_KEY]) {
@@ -504,10 +510,9 @@ class DownloadManager {
 
                     if (source?.url) {
                         task.mediaSource = safeStringify(source);
-                        // 更新实际音质（插件可能回退到其他音质）
-                        if (source.quality && source.quality !== task.quality) {
-                            task.quality = source.quality;
-                        }
+                        // 更新实际音质（插件可能回退到其他音质）；音质或来源变了不能接着旧临时文件续传
+                        sameSource = isSameSourceKind(previousSource, task.quality, source);
+                        task.quality = source.quality;
                     }
                 } catch {
                     // 获取失败 → mediaSource 仍为 null，走下方兜底
@@ -519,6 +524,7 @@ class DownloadManager {
 
             // 检查是否在异步间隙中被 dispose
             if (this.disposed) return;
+            if (!sameSource) restartTempFile(task, this.queries.setTempPath);
 
             // mediaSource 仍为空 → 无法下载，直接标记错误
             if (!task.mediaSource) {
@@ -697,13 +703,14 @@ class DownloadManager {
 
         const task = rowToTask(row);
 
-        // 清空 mediaSource 强制延迟到 enqueueTask 中重新获取
-        task.mediaSource = null;
         task.status = 'pending';
         task.error = null;
         task.updatedAt = Date.now();
+        // 库里保留上一次的 mediaSource，用来判断能否续传；内存里清空，强制在 enqueueTask 中重新获取
         this.updateTaskStatus(task);
-        this.enqueueTask(task);
+        const previousSource = task.mediaSource;
+        task.mediaSource = null;
+        this.enqueueTask(task, undefined, previousSource);
         this.windowManager.broadcast(IPC.TASK_EVENT, { task, type: 'status-changed' });
     }
 
