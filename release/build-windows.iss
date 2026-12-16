@@ -74,6 +74,16 @@ Root: HKA; Subkey: "Software\Classes\.aac\OpenWithProgids"; ValueType: string; V
 Root: HKA; Subkey: "Software\Classes\.wma\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.ape\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.opus\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
+; Effect packs (.mfeffect) open with MusicFree by default
+Root: HKA; Subkey: "Software\Classes\MusicFree.EffectPack"; ValueType: string; ValueName: ""; ValueData: "MusicFree Effect Pack"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\MusicFree.EffectPack\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"
+Root: HKA; Subkey: "Software\Classes\MusicFree.EffectPack\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\.mfeffect"; ValueType: string; ValueName: ""; ValueData: "MusicFree.EffectPack"; Flags: uninsdeletevalue
+; musicfree:// links (plugin / effect pack install). "--" stops Chromium from parsing anything in the URL as a switch
+Root: HKA; Subkey: "Software\Classes\musicfree"; ValueType: string; ValueName: ""; ValueData: "URL:MusicFree Protocol"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\musicfree"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\musicfree\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"
+Root: HKA; Subkey: "Software\Classes\musicfree\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""--"" ""%1"""
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

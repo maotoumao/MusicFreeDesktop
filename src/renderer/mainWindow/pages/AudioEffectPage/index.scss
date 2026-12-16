@@ -1,0 +1,344 @@
+// ============================================================================
+// AudioEffectPage — 音效页面样式
+// ============================================================================
+//
+// BEM Block: p-audio-effect
+//
+// 布局参照设置页：顶部标题 + 导出按钮不滚动，下方三张卡片独立滚动。
+// 卡片观感与设置页 p-setting__card 一致。
+// 曲线高度、滑块高度、轨道 / 拇指尺寸、旋钮栅格列宽是本页专用的版式尺寸，没有对应的全局变量，直接写死。
+
+.p-audio-effect {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    animation: fade-in var(--duration-normal) ease;
+
+    // ── 顶部非滚动区：标题 + 导出当前均衡 ──
+
+    &__header {
+        flex-shrink: 0;
+        padding-top: var(--space-4);
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--space-4);
+    }
+
+    &__title {
+        font-size: var(--text-title-size);
+        font-weight: var(--font-weight-bold);
+        color: var(--color-text-primary);
+        line-height: var(--text-title-leading);
+    }
+
+    // ── 滚动内容 ──
+
+    &__body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding-top: var(--space-6);
+        padding-bottom: var(--space-20);
+        margin-right: calc(var(--space-8) * -1);
+        padding-right: var(--space-8);
+    }
+
+    &__content {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-8);
+    }
+
+    // ── 引擎不可用提示 ──
+
+    &__notice {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: var(--space-3) var(--space-4);
+        border-radius: var(--radius-card);
+        border: 1px solid var(--color-status-warn-border);
+        background: var(--color-status-warn-bg);
+        color: var(--color-status-warn-text);
+        font-size: var(--text-label-size);
+        line-height: var(--text-label-leading);
+    }
+
+    // ── 卡片 ──
+
+    &__card {
+        border-radius: var(--radius-modal);
+        border: 1px solid var(--color-border-default);
+        background: var(--color-bg-surface);
+        padding: var(--space-6);
+        box-shadow: var(--shadow-md);
+    }
+
+    &__card-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-4);
+        margin-bottom: var(--space-5);
+    }
+
+    &__card-title {
+        font-size: var(--text-heading-size);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-text-primary);
+        line-height: var(--text-heading-leading);
+    }
+
+    &__card-subtitle {
+        font-size: var(--text-caption-size);
+        color: var(--color-text-secondary);
+        margin-top: var(--space-1);
+        line-height: var(--text-caption-leading);
+    }
+
+    &__card-actions {
+        flex-shrink: 0;
+        display: flex;
+        gap: var(--space-2);
+    }
+
+    &__card-body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-5);
+    }
+
+    &__hint {
+        font-size: var(--text-caption-size);
+        color: var(--color-text-secondary);
+        line-height: var(--text-caption-leading);
+    }
+
+    // ── 预设 / 音效选择 ──
+
+    &__chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+    }
+
+    // 音效包里的名字可能很长：截断，完整名字放 title
+    &__chip {
+        max-width: 200px;
+
+        .chip__label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    // ── 均衡器：曲线在上、滑块在下，列对齐 ──
+
+    &__eq {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        padding: var(--space-4);
+        border-radius: var(--radius-card);
+        background: var(--color-fill-subtle);
+    }
+
+    &__curve {
+        display: block;
+        width: 100%;
+        height: 120px;
+    }
+
+    &__curve-grid {
+        stroke: var(--color-border-default);
+        stroke-width: 1;
+    }
+
+    &__curve-zero {
+        stroke: var(--color-border-strong);
+        stroke-width: 1;
+    }
+
+    &__curve-area {
+        fill: var(--color-fill-brand-muted);
+    }
+
+    &__curve-line {
+        fill: none;
+        stroke: var(--color-fill-brand);
+        stroke-width: 2;
+        stroke-linejoin: round;
+    }
+
+    &__bands {
+        display: grid;
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+
+    &__band {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-2);
+
+        &.is-disabled {
+            opacity: var(--opacity-disabled);
+        }
+    }
+
+    &__band-value,
+    &__band-caption {
+        font-size: var(--text-caption-size);
+        line-height: var(--text-caption-leading);
+        color: var(--color-text-secondary);
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__band-slider {
+        // 可点区域比轨道宽，方便拖
+        display: flex;
+        justify-content: center;
+        width: var(--size-control-sm);
+        height: 160px;
+        border-radius: var(--radius-control);
+        cursor: pointer;
+        touch-action: none;
+
+        &[aria-disabled='true'] {
+            cursor: not-allowed;
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: var(--focus-ring);
+        }
+    }
+
+    &__band-track {
+        position: relative;
+        width: 4px;
+        height: 100%;
+        border-radius: var(--radius-pill);
+        background: var(--color-fill-neutral);
+    }
+
+    &__band-fill {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-radius: var(--radius-pill);
+        background: var(--color-fill-brand);
+    }
+
+    &__band-thumb {
+        position: absolute;
+        left: 50%;
+        width: 14px;
+        height: 14px;
+        border-radius: var(--radius-pill);
+        background: var(--color-text-primary);
+        box-shadow: var(--shadow-xs);
+        transform: translate(-50%, 50%);
+    }
+
+    // ── 旋钮 ──
+
+    &__knobs {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+    }
+
+    &__knob {
+        display: grid;
+        grid-template-columns: 120px 1fr 48px;
+        align-items: center;
+        gap: var(--space-4);
+    }
+
+    &__knob-label {
+        font-size: var(--text-body-size);
+        color: var(--color-text-primary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__knob-value {
+        font-size: var(--text-caption-size);
+        color: var(--color-text-secondary);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    // ── 音效包列表 ──
+
+    &__packs {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+    }
+
+    &__pack {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        padding: var(--space-4);
+        border-radius: var(--radius-card);
+        background: var(--color-fill-subtle);
+    }
+
+    &__pack-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+    }
+
+    &__pack-info {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    &__pack-name {
+        font-size: var(--text-body-size);
+        font-weight: var(--font-weight-medium);
+        color: var(--color-text-primary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__pack-meta {
+        font-size: var(--text-caption-size);
+        color: var(--color-text-secondary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__pack-presets {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+    }
+
+    &__pack-preset {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+    }
+
+    &__pack-preset-name {
+        flex: 1;
+        min-width: 0;
+        font-size: var(--text-label-size);
+        color: var(--color-text-secondary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

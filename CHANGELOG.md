@@ -16,43 +16,61 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 下载管理的已下载列表支持多选，可以批量删除下载记录和本地文件（[#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)）
 - 支持关闭桌面歌词的描边（[#757](https://github.com/maotoumao/MusicFree/issues/757)）
+- 新增音效页（Windows/macOS/Linux），入口在播放设置和播放栏
+- 支持 10 段均衡器（带预设，可自定义）和 11 种可调的内置音效
+- 支持导入和导出 `.mfeffect` 音效包，也可拖入窗口或通过链接导入
+- 支持导入 APO 参数，Windows 和 macOS 可直接打开音效包
 
 ### 变更
 
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
+- 调整了音译歌词按钮的图标
+- 整体播放音量调低了约 3 dB，开关音效时音量基本不变
 
 ### 修复
 
 - 修复 Linux Wayland 下桌面歌词和迷你模式窗口无法移动、置顶不生效的问题
 - 修复使用旧版主题时，桌面歌词背景被主题壁纸铺满的问题（[#488](https://github.com/maotoumao/MusicFreeDesktop/issues/488)）
 - 修复排行榜和热门歌单从详情页返回后跳回第一个插件的问题（[#491](https://github.com/maotoumao/MusicFreeDesktop/issues/491)）
+- 修复 Windows 安装版点击插件安装链接没有反应的问题
 
 ### 开发者
 
 - 补全类型前缀并去重，应用内说明不再带末尾 issue 号。
 - 新增「开发者」小节，仅入更新日志和 Release，不进弹窗；纯开发者版可发版。
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
+- 新增自研 DSP 音效引擎，桌面端随包提供预编译 WebAssembly；音效包 `.mfeffect` 为 ZIP，内含 `manifest.json` 和 WAV 文件。
+- 插件协议与 Android 对齐：`MediaSource` 新增可选字段 `loudness`（积分响度 LUFS，接收 −70～0）和 `peak`（峰值 dBFS，接收 −60～+6），越界或非有限数按未知处理，目前只校验并随播放和下载的解析结果透传；补齐 `size` / `maxAge` 字段，`getMediaSource` 结果按协议字段规整、保留插件直接返回的 `userAgent`；支持歌曲内嵌音源 `source[quality]`；播放解析按 `maxAge` 缓存 URL（没给时回退插件级 `cacheControl`，默认 10 分钟）；取源加单次 10 秒、整次 20 秒超时，下载只选 http(s) 直链。
 
 ### Added
 
 - The downloaded list in Downloads supports multi-select, to remove records or local files in bulk ([#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)).
 - Desktop lyrics stroke can now be turned off ([#757](https://github.com/maotoumao/MusicFree/issues/757)).
+- Audio effects page on Windows, macOS, and Linux, in Playback settings and the player bar.
+- 10-band EQ with presets and custom curves, plus 11 adjustable built-in effects.
+- Import and export `.mfeffect` packs. Drag them into the window or import them from links.
+- Import Equalizer APO files. Open `.mfeffect` files directly with MusicFree on Windows and macOS.
 
 ### Changed
 
 - Update notes show category tags on the left and leave more space between entries.
+- New icon for the romanization lyrics button
+- Playback volume is about 3 dB lower overall and stays about the same with effects on or off
 
 ### Fixed
 
 - Desktop lyrics and mini mode windows could not be moved or kept on top on Linux Wayland.
 - With older themes, the desktop lyrics background was covered by the theme wallpaper ([#488](https://github.com/maotoumao/MusicFreeDesktop/issues/488)).
 - Going back from a detail page in Top Charts or Popular Playlists jumped to the first plugin tab ([#491](https://github.com/maotoumao/MusicFreeDesktop/issues/491)).
+- On the Windows installed version, plugin install links did nothing when clicked.
 
 ### Developers
 
 - Tag every entry, dedupe type words, and drop trailing issue refs from in-app notes.
 - Add Developers section: changelog and GitHub Release only, not app dialog; dev-only releases work.
 - Warn without blocking release when entries exceed 40 Chinese or 100 English characters.
+- The in-house DSP engine ships as prebuilt WebAssembly. `.mfeffect` packs are ZIPs with `manifest.json` and WAV files.
+- Plugin protocol aligned with Android: `MediaSource` gains optional `loudness` (integrated LUFS, accepted −70 to 0) and `peak` (dBFS, accepted −60 to +6); out-of-range or non-finite values count as unknown, and for now they are only validated and carried through playback and download sources. Also adds `size` / `maxAge`, normalizes `getMediaSource` results to the protocol fields while keeping a plugin-supplied `userAgent`, supports embedded `source[quality]` on music items, and caches playback URLs by `maxAge` (falling back to the plugin-level `cacheControl`, 10 minutes by default). Source resolving now times out at 10 s per call and 20 s overall, and downloads only pick http(s) direct links.
 
 ---
 

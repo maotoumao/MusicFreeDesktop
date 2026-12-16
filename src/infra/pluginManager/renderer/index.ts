@@ -324,6 +324,16 @@ const adapters = {
     },
 };
 
+/** 插件列表或 meta 变化时回调（安装、卸载、更新、音源重定向、用户变量等），返回取消订阅 */
+function onPluginsChanged(callback: () => void): () => void {
+    const unsubPlugins = store.sub(pluginsAtom, callback);
+    const unsubMeta = store.sub(pluginMetaAtom, callback);
+    return () => {
+        unsubPlugins();
+        unsubMeta();
+    };
+}
+
 // ─── 导出 ───
 
 const pluginManager = {
@@ -347,6 +357,7 @@ const pluginManager = {
     getSortedSearchablePlugins,
     isSupportFeatureMethod,
     getPluginPrimaryKey,
+    onPluginsChanged,
     adapters,
 };
 

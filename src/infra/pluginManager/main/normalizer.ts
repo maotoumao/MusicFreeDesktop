@@ -5,8 +5,34 @@
  * 替代多处 switch/if 分支，实现统一的调用前后处理。
  */
 
-import { cleanMediaInput, resetMediaItem, resetMediaItems } from '../common/mediaUtil';
+import {
+    cleanMediaInput,
+    resetMediaItem as resetMediaItemBase,
+    resetMediaItems as resetMediaItemsBase,
+} from '../common/mediaUtil';
+import {
+    legacyCacheControlToMaxAge,
+    normalizeEmbeddedSources,
+    normalizeMediaSource,
+    pickHeaders,
+} from './mediaSource';
 import { normalizeLyricSource } from './normalizeLyricLines';
+
+/** 盖 platform、剥内部字段（见 common 的 resetMediaItem），并规整内嵌音源 source[q] */
+function resetMediaItem<T extends Partial<IMedia.IMediaBase>>(
+    item: T | null | undefined,
+    platform: string,
+): T | null {
+    return normalizeEmbeddedSources(resetMediaItemBase(item, platform));
+}
+
+/** 批量版 resetMediaItem */
+function resetMediaItems<T extends Partial<IMedia.IMediaBase>>(
+    items: T[] | null | undefined,
+    platform: string,
+): T[] {
+    return resetMediaItemsBase(items, platform).map(normalizeEmbeddedSources);
+}
 
 /**
  * 歌单相关方法的旧名称：手机端起插件协议改用 playlist 命名，旧插件只实现旧名。
@@ -71,12 +97,17 @@ export function toPluginSearchType(type: unknown, declared: unknown): unknown {
 /**
  * 方法标准化器定义。
  * - beforeCall: 在调用插件方法前对参数进行清洗/转换。接收原始 args 数组，返回新 args。
- * - afterCall: 在调用插件方法后对返回值进行标准化。接收原始返回值、平台名及原始调用参数。
+ * - afterCall: 在调用插件方法后对返回值进行标准化。接收原始返回值、平台名、原始调用参数及插件实例。
  * - defaultResult: 当插件未实现该方法时的默认返回值工厂。接收原始调用参数。
  */
 interface IMethodNormalizer {
     beforeCall?: (args: any[]) => any[];
-    afterCall?: (result: any, platform: string, args: any[]) => any;
+    afterCall?: (
+        result: any,
+        platform: string,
+        args: any[],
+        instance?: IPlugin.IPluginInstance,
+    ) => any;
     defaultResult?: (args: any[]) => any;
 }
 
@@ -105,31 +136,22 @@ export const methodNormalizers: Partial<
             // args: [musicItem, quality]
             return [cleanMediaInput(args[0]), args[1]];
         },
-        afterCall(result, _platform, args) {
-            // 插件返回但无 url 时返回 null，
-            // 表示此音质不可用，adapter 层据此跳过重试直接尝试下一音质。
-            const url = result?.url ?? (args[0] as any)?.qualities?.[args[1]]?.url;
-            if (!url) {
-                return null;
+        afterCall(result, _platform, args, instance) {
+            // 没有有效 url 时返回 null，表示此音质不可用，adapter 据此跳过重试直接尝试下一音质；
+            // 条目自带的内嵌音源 / 直链由 adapter 在所有音质都取不到后再用（与 Android 一致）
+            const source = normalizeMediaSource(result, args[1]);
+            if (!source) {
+                // 旧插件可能只给 headers、url 放在同档 qualities[q].url：把 headers 交给 adapter（见 tryEmbeddedSource）
+                const headers = pickHeaders(result);
+                return headers ? { headers } : null;
             }
-            return {
-                url,
-                headers: result?.headers,
-                userAgent: result?.headers?.['user-agent'],
-                quality: result?.quality ?? args[1],
-            };
+            // 结果没给 maxAge 时按旧的插件级 cacheControl 折算
+            source.maxAge ??= legacyCacheControlToMaxAge(instance?.cacheControl);
+            if (source.maxAge === undefined) delete source.maxAge;
+            return source;
         },
-        defaultResult(args) {
-            // 插件未实现时，返回 musicItem 自身的 qualities URL 或 url
-            const musicItem = args[0];
-            const quality = args[1] as IMusic.IQualityKey;
-            const url =
-                (musicItem?.qualities as Record<string, { url?: string }> | undefined)?.[quality]
-                    ?.url ?? musicItem?.url;
-
-            if (!url) return null;
-            return { url, quality };
-        },
+        // 插件未实现时没有音源，adapter 改用条目自带的内嵌音源 / 直链
+        defaultResult: () => null,
     },
 
     // ─── getMusicInfo ───

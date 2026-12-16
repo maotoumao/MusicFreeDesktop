@@ -35,6 +35,8 @@ export const RoutePaths = {
     Setting: 'setting',
     /** 主题 */
     Theme: 'theme',
+    /** 音效 */
+    AudioEffect: 'audio-effect',
     /** 组件展示（开发用） */
     ComponentShowcase: 'dev/components',
 } as const;

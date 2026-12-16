@@ -25,6 +25,7 @@ import LyricManager from './lyricManager';
 import { setupLyricClock } from './lyricClock';
 import type { ICurrentLyric, IPlayOptions, IResolveSourceOptions } from './types';
 import { isHigherQuality, resolveSourcePreferLocal } from './resolveSourcePreferLocal';
+import { sourceCache } from './sourceCache';
 import {
     store,
     currentMusicAtom,
@@ -141,6 +142,8 @@ class TrackPlayer {
     private readonly TRUNCATION_TOLERANCE = 2;
     /** 同一断点反复截断的最大续播次数，超过则放弃续播交给错误处理 */
     private readonly MAX_TRUNCATION_RETRIES = 3;
+    /** 音效模块的接入点（setup 之后可用） */
+    readonly getEffectHost = () => this.audioController.getEffectHost();
 
     // ─── 启动恢复 ───
 
@@ -209,6 +212,7 @@ class TrackPlayer {
         setupAppSyncBridge();
         setupLyricClock(this.audioController, this.lyricManager);
         this.bindMediaSession();
+        pluginManager.onPluginsChanged(() => sourceCache.clear()); // 插件或其设置变了，缓存的链接不再可信
 
         // 6. beforeunload 兜底
         window.addEventListener('beforeunload', () => {
@@ -668,6 +672,7 @@ class TrackPlayer {
     // ─── 错误处理 ───
 
     private async handlePlayError(musicItem: IMusicItemSlim | null, _error?: any): Promise<void> {
+        if (musicItem) sourceCache.invalidate(musicItem); // 缓存的链接可能已失效，下次重新解析
         this.resetProgress();
         this.consecutiveErrors++;
 
@@ -728,6 +733,7 @@ class TrackPlayer {
         try {
             const fullItem = await playlistManager.getRawMusicItem(target.platform, target.id);
             const musicItem = fullItem ?? (target as IMusic.IMusicItem);
+            sourceCache.invalidate(musicItem); // 续播要拿新链接，不用缓存
             const result = await this.resolveSource(musicItem, store.get(qualityAtom));
 
             if (seq !== this.loadSeq) return; // 续播期间被切歌，放弃
@@ -835,7 +841,7 @@ class TrackPlayer {
             acceptLocalFallback: opts?.acceptLocalFallback,
             tryLocal: (targetQuality) => this.tryLocalSource(musicItem, targetQuality),
             fetchFromPlugin: () =>
-                pluginManager.adapters.getMediaSource({
+                sourceCache.resolve(pluginManager.adapters.getMediaSource, {
                     hash: pluginManager.getPluginByPlatform(musicItem.platform)?.hash ?? '',
                     musicItem,
                     quality,

@@ -15,10 +15,10 @@ import {
     AArrowUp,
     AArrowDown,
     Languages,
-    Speech,
     AlignHorizontalJustifyCenter,
     Rows2,
 } from 'lucide-react';
+import { Romanization } from '@renderer/common/icons';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@common/cn';
 import { PlayerState } from '@common/constant';
@@ -174,7 +174,7 @@ function UnlockedToolbar({ visible }: { visible: boolean }) {
                     appConfig.setConfig({ 'lyric.showRomanization': !isRomanizationOn });
                 }}
             >
-                <Speech size={16} />
+                <Romanization size={16} />
             </button>
 
             <span className="lyric-toolbar__sep" />

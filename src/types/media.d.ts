@@ -51,6 +51,8 @@ declare namespace IMusic {
     interface IMusicItem extends IMusicItemBase {
         /** 默认音源 */
         url?: string;
+        /** 按音质内嵌的音源：插件取不到音源时按音质回退顺序使用 */
+        source?: Partial<Record<IQualityKey, IPlugin.IMediaSourceResult>>;
         // todo: 格式化
         /** 歌词URL */
         lrc?: string;

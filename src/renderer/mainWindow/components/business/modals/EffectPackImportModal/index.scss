@@ -1,0 +1,98 @@
+// ============================================================================
+// EffectPackImportModal — 音效包导入确认弹窗样式
+// ============================================================================
+//
+// BEM Block: b-effect-pack-import-modal
+
+.b-effect-pack-import-modal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+
+    &__section {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+    }
+
+    &__name {
+        font-size: var(--text-heading-size);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-text-primary);
+        line-height: var(--text-heading-leading);
+        word-break: break-word;
+    }
+
+    &__meta {
+        font-size: var(--text-caption-size);
+        color: var(--color-text-secondary);
+        word-break: break-word;
+    }
+
+    // 描述最长 1000 字：限制行数，避免把弹窗撑得过高
+    &__description {
+        margin-top: var(--space-1);
+        font-size: var(--text-label-size);
+        line-height: var(--text-label-leading);
+        color: var(--color-text-secondary);
+        display: -webkit-box;
+        -webkit-line-clamp: 4;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        word-break: break-word;
+    }
+
+    &__label {
+        font-size: var(--text-label-size);
+        color: var(--color-text-primary);
+        margin-bottom: var(--space-1);
+    }
+
+    // 预设最多 32 个：列表内部滚动
+    &__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        max-height: 180px;
+        overflow-y: auto;
+    }
+
+    &__item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+        font-size: var(--text-label-size);
+    }
+
+    &__item-name {
+        flex: 1;
+        min-width: 0;
+        color: var(--color-text-secondary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__item-reason {
+        flex-shrink: 0;
+        color: var(--color-status-warn-text);
+    }
+
+    &__error {
+        font-size: var(--text-body-size);
+        color: var(--color-text-primary);
+        line-height: var(--text-body-leading);
+    }
+
+    &__warn {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-size: var(--text-label-size);
+        color: var(--color-status-warn-text);
+    }
+}

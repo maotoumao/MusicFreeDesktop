@@ -46,6 +46,10 @@ export interface IGetMediaSourceParams {
 export interface IGetMediaSourceResult extends IPlugin.IMediaSourceResult {
     /** 实际获取到的音质 */
     quality: IMusic.IQualityKey;
+    /** 实际音质与请求的不同（音质回退）：与「歌曲 + 请求音质」不精确对应，不进 URL 缓存 */
+    approximate?: boolean;
+    /** 来源（内部标记，不属于插件协议）：插件 getMediaSource / 条目自带的内嵌音源或直链 */
+    origin?: 'plugin' | 'embedded';
 }
 
 /** 插件缓存数据（供首帧渲染使用） */

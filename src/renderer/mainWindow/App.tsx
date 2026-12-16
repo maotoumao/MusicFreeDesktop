@@ -23,6 +23,7 @@ import { ToastContainer } from './components/ui/Toast';
 import { ModalContainer } from './components/ui/Modal/ModalContainer';
 import { ContextMenuContainer } from './components/ui/ContextMenu/ContextMenuContainer';
 import { useFileDrop } from './hooks/useFileDrop';
+import { useEffectPackImportPrompt } from './hooks/useEffectPackImportPrompt';
 
 // 注册业务弹窗 & 右键菜单模板
 import './components/business/modals';
@@ -32,6 +33,7 @@ import './App.scss';
 
 export default function App() {
     useFileDrop();
+    useEffectPackImportPrompt();
 
     return (
         <div className="l-app-shell">

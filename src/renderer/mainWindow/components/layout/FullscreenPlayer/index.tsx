@@ -5,14 +5,8 @@
 import { useState, useEffect, useCallback, useRef, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-    ChevronDown,
-    MoreHorizontal,
-    Languages,
-    Speech,
-    TextCursorInput,
-} from 'lucide-react';
-import { DesktopLyric } from '@renderer/common/icons';
+import { ChevronDown, MoreHorizontal, Languages, TextCursorInput } from 'lucide-react';
+import { DesktopLyric, Romanization } from '@renderer/common/icons';
 import { useAtomValue } from 'jotai/react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@common/cn';
@@ -281,7 +275,7 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                                         disabled={!hasRomanization}
                                         onClick={handleRomanizationToggle}
                                     >
-                                        <Speech size={16} />
+                                        <Romanization size={16} />
                                     </button>
                                     <button
                                         className={cn(

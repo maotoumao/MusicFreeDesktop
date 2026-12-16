@@ -9,7 +9,10 @@ import EventEmitter from 'eventemitter3';
 import Hls from 'hls.js';
 import type { IMusicItemSlim } from '@appTypes/infra/playlist';
 import { PlayerState, ErrorReason } from '@common/constant';
+import { SHARED_HEADROOM_DB } from '@common/audioEffect/loudness';
 import requestForwarder from '@infra/requestForwarder/renderer';
+import { reloadAt } from './proxyReload';
+import { WebAudioOutput, type IAudioEffectHost } from './webAudioOutput';
 
 // ─── 事件类型 ───
 
@@ -47,6 +50,8 @@ export interface IAudioController extends EventEmitter<IAudioControllerEvents> {
     setVolume(volume: number): void;
     setSpeed(speed: number): void;
     setSinkId(deviceId: string): Promise<void>;
+    /** 音效模块的接入点（按需接入 Web Audio） */
+    getEffectHost(): IAudioEffectHost;
 
     readonly playerState: PlayerState;
     /** 有可用音源（已挂载或正在加载）；音源报错后为 false，需重新解析 */
@@ -59,13 +64,24 @@ export interface IAudioController extends EventEmitter<IAudioControllerEvents> {
 
 // ─── WebAudioController 实现 ───
 
+/**
+ * 音效的共用余量 −A 施加在 <audio>.volume 上：它在 Web Audio 图之前生效（即在音效的限幅器之前），
+ * 没接入 Web Audio 时也生效，关音效不必为此强制接入
+ */
+const SHARED_HEADROOM_GAIN = 10 ** (-SHARED_HEADROOM_DB / 20);
+
 class WebAudioController extends EventEmitter<IAudioControllerEvents> implements IAudioController {
     private audio: HTMLAudioElement;
+    private output: WebAudioOutput;
     private hls: Hls | null = null;
     private _playerState: PlayerState = PlayerState.None;
     /** 每次释放音源自增，异步返回的旧音源据此丢弃 */
     private _sourceId = 0;
     private _currentBlobUrl: string | null = null; // 追踪 blob URL 防止内存泄漏
+    /** 当前直连（没走代理）的音源地址；首次接入 Web Audio 时据此改走代理 */
+    private _directSrc: string | null = null;
+    /** 已在等代理就绪（只挂一个） */
+    private _proxyWaiting = false;
     /** 降级 fetch 进行中：音源已确定，尚未挂到 audio 上 */
     private _sourcePending = false;
     private _fetchAbort: AbortController | null = null;
@@ -74,6 +90,8 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
     private _seekWhenReady: number | null = null;
     /** 当前音源已报错，不可复用 */
     private _sourceFailed = false;
+    /** 用户音量（0..1）；audio.volume 是它乘以共用余量后的值，对外（volumeChange）只报这份 */
+    private _volume = 1;
 
     get playerState(): PlayerState {
         return this._playerState;
@@ -101,6 +119,8 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
         this.audio = new Audio();
         this.audio.preload = 'auto';
         this.audio.controls = false;
+        this.audio.volume = this._volume * SHARED_HEADROOM_GAIN;
+        this.output = new WebAudioOutput(this.audio, () => this.routeThroughProxy());
         this.bindEvents();
     }
 
@@ -159,14 +179,16 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
             return;
         }
 
-        // 带 header 的非 HLS：通过代理服务器
+        // 带 header 的非 HLS，或已接入 Web Audio（音效）：通过代理服务器。
+        // 接入后，跨域重定向得到的音源会被 Chromium 判为跨域污染、送进 Web Audio 的是静音
+        // （Electron 22 / 45 实测）；代理在服务端跟随重定向，<audio> 看到的始终是本机同一个地址
+        const proxyUrl =
+            headers || this.output.isAttached ? requestForwarder.buildProxyUrl(url, headers) : url;
+        if (proxyUrl !== url) {
+            this.audio.src = proxyUrl;
+            return;
+        }
         if (headers) {
-            const proxyUrl = requestForwarder.buildProxyUrl(url, headers);
-            if (proxyUrl !== url) {
-                // 代理可用，直接设置代理 URL
-                this.audio.src = proxyUrl;
-                return;
-            }
             // 代理不可用，降级到 fetch
             this._sourcePending = true;
             this._fetchAbort = new AbortController();
@@ -184,6 +206,7 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
                     }
                     if (this._playWhenReady) {
                         this._playWhenReady = false;
+                        this.output.resume();
                         this.audio.play().catch(() => {});
                     }
                 })
@@ -197,12 +220,16 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
         }
 
         this.audio.src = url;
+        this._directSrc = url;
+        this.routeThroughProxy();
     }
 
     play(): void {
         if (this._sourcePending) {
             this._playWhenReady = true;
         } else if (this.isAttached) {
+            this.routeThroughProxy();
+            this.output.resume();
             this.audio.play().catch(() => {});
         }
     }
@@ -225,7 +252,9 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
     }
 
     setVolume(volume: number): void {
-        this.audio.volume = Math.max(0, Math.min(1, volume));
+        const userVolume = Math.max(0, Math.min(1, volume));
+        this.audio.volume = userVolume * SHARED_HEADROOM_GAIN;
+        this._volume = userVolume;
     }
 
     setSpeed(speed: number): void {
@@ -234,7 +263,11 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
     }
 
     setSinkId(deviceId: string): Promise<void> {
-        return (this.audio as any).setSinkId(deviceId);
+        return this.output.setSinkId(deviceId);
+    }
+
+    getEffectHost(): IAudioEffectHost {
+        return this.output;
     }
 
     reset(): void {
@@ -246,6 +279,7 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
 
     destroy(): void {
         this.reset();
+        this.output.dispose();
         this.removeAllListeners();
     }
 
@@ -284,12 +318,36 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
         };
 
         this.audio.onvolumechange = () => {
-            this.emit('volumeChange', this.audio.volume);
+            // 报用户音量，不从 audio.volume 除回去（免得浮点尾差写进持久化）
+            this.emit('volumeChange', this._volume);
         };
 
         this.audio.onratechange = () => {
             this.emit('speedChange', this.audio.playbackRate);
         };
+    }
+
+    /**
+     * 已接入 Web Audio 时，正在用的直连 http 音源改走本机代理并接着播（原因见 setTrackSource）。
+     * 时机：首次接入、换源、播放 / 恢复；代理还没就绪就等它就绪再试（作用于届时的当前音源）
+     */
+    private routeThroughProxy(): void {
+        const url = this._directSrc;
+        if (!url || !this.output.isAttached || !requestForwarder.isProxyRequired(url)) return;
+        const proxyUrl = requestForwarder.buildProxyUrl(url);
+        if (proxyUrl === url) {
+            if (!this._proxyWaiting) {
+                this._proxyWaiting = true;
+                requestForwarder.whenReady().then(() => {
+                    this._proxyWaiting = false;
+                    this.routeThroughProxy();
+                });
+            }
+            return;
+        }
+        this._directSrc = null;
+        const sourceId = this._sourceId;
+        reloadAt(this.audio, proxyUrl, () => this._sourceId === sourceId);
     }
 
     /** 释放当前音源（中止进行中的 fetch，销毁 HLS，回收 Blob URL）并使其异步结果失效 */
@@ -303,6 +361,7 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
         this._sourceFailed = false;
         this.destroyHls();
         this.revokeBlobUrl();
+        this._directSrc = null;
         this.audio.src = '';
         this.audio.removeAttribute('src');
     }

@@ -21,6 +21,12 @@ rendererRules.push({
     type: 'asset/resource',
 });
 
+// 预编译的 WASM（如音效引擎 native_modules/AudioFx）：原样输出文件，import 得到地址，运行时 fetch 后编译
+rendererRules.push({
+    test: /native_modules[/\\].+\.wasm$/,
+    type: 'asset/resource',
+});
+
 export const rendererConfig: Configuration = {
     module: {
         rules: rendererRules,

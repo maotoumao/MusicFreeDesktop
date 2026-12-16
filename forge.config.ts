@@ -13,6 +13,7 @@ import path from 'path';
 import { mainConfig } from './config/webpack.main.config';
 import { rendererConfig } from './config/webpack.renderer.config';
 import { preloadConfig } from './config/webpack.preload.config';
+import { workletConfig } from './config/webpack.worklet.config';
 
 /**
  * webpack 不打包、运行时 require 的依赖（不能交给 externals 插件：它要解析 <包名>/package.json，被这些包的 exports 拒绝）。
@@ -128,6 +129,21 @@ const config: ForgeConfig = {
                     LSHandlerRank: 'Alternate',
                     LSItemContentTypes: ['public.audio'],
                 },
+                // 音效包：双击即用 MusicFree 打开导入
+                {
+                    CFBundleTypeName: 'MusicFree Effect Pack',
+                    CFBundleTypeRole: 'Viewer',
+                    LSHandlerRank: 'Owner',
+                    LSItemContentTypes: ['fun.upup.musicfree.effect-pack'],
+                },
+            ],
+            UTExportedTypeDeclarations: [
+                {
+                    UTTypeIdentifier: 'fun.upup.musicfree.effect-pack',
+                    UTTypeDescription: 'MusicFree Effect Pack',
+                    UTTypeConformsTo: ['public.data', 'public.zip-archive'],
+                    UTTypeTagSpecification: { 'public.filename-extension': ['mfeffect'] },
+                },
             ],
         },
     },
@@ -197,38 +213,50 @@ const config: ForgeConfig = {
             devContentSecurityPolicy:
                 "default-src * self blob: data: gap: file:; style-src * self 'unsafe-inline' blob: data: gap: file:; script-src * 'self' 'unsafe-eval' 'unsafe-inline' blob: data: gap: file:; object-src * 'self' blob: data: gap:; img-src * self 'unsafe-inline' blob: data: gap: file:; connect-src self * 'unsafe-inline' blob: data: gap:; frame-src * self blob: data: gap:;",
             mainConfig,
-            renderer: {
-                config: rendererConfig,
-                entryPoints: [
-                    {
-                        html: './src/documents/index.html',
-                        js: './src/renderer/mainWindow/index.tsx',
-                        name: 'main_window',
-                        preload: {
-                            js: './src/preload/main.ts',
-                            config: preloadConfig,
+            renderer: [
+                {
+                    config: rendererConfig,
+                    entryPoints: [
+                        {
+                            html: './src/documents/index.html',
+                            js: './src/renderer/mainWindow/index.tsx',
+                            name: 'main_window',
+                            preload: {
+                                js: './src/preload/main.ts',
+                                config: preloadConfig,
+                            },
                         },
-                    },
-                    {
-                        html: './src/documents/index.html',
-                        js: './src/renderer/lyricWindow/index.tsx',
-                        name: 'lyric_window',
-                        preload: {
-                            js: './src/preload/auxiliary.ts',
-                            config: preloadConfig,
+                        {
+                            html: './src/documents/index.html',
+                            js: './src/renderer/lyricWindow/index.tsx',
+                            name: 'lyric_window',
+                            preload: {
+                                js: './src/preload/auxiliary.ts',
+                                config: preloadConfig,
+                            },
                         },
-                    },
-                    {
-                        html: './src/documents/index.html',
-                        js: './src/renderer/minimodeWindow/index.tsx',
-                        name: 'minimode_window',
-                        preload: {
-                            js: './src/preload/auxiliary.ts',
-                            config: preloadConfig,
+                        {
+                            html: './src/documents/index.html',
+                            js: './src/renderer/minimodeWindow/index.tsx',
+                            name: 'minimode_window',
+                            preload: {
+                                js: './src/preload/auxiliary.ts',
+                                config: preloadConfig,
+                            },
                         },
-                    },
-                ],
-            },
+                    ],
+                },
+                // 音效 AudioWorklet：没有窗口的单独入口，主窗口按 ../audio_effect_worklet/index.js 加载
+                {
+                    config: workletConfig,
+                    entryPoints: [
+                        {
+                            name: 'audio_effect_worklet',
+                            js: './src/renderer/mainWindow/core/audioEffect/worklet/processor.ts',
+                        },
+                    ],
+                },
+            ],
         }),
         // Externals plugin must be after WebpackPlugin so that
         // packagerConfig.ignore is already set as a function
