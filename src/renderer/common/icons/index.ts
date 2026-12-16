@@ -47,3 +47,17 @@ export const DesktopLyric = createLucideIcon('DesktopLyric', [
     // 歌词行 2（较短，居中）
     ['line', { x1: '8', y1: '12', x2: '16', y2: '12' }],
 ]);
+
+// ─── Romanization ───────────────────────────────────────────────────────────
+// 音译歌词图标：上方带长音 / 声调的「ā」，下方三段短横象征原文歌词行，表达"给原文注音"。
+// 与 Android 端 src/assets/icons/romanization.svg 同一份路径，改时两端一起改。
+// 只用一条 path：主题色带透明度时，a 的圆弧与竖笔重合处只画一次，不会叠亮。
+export const Romanization = createLucideIcon('Romanization', [
+    [
+        'path',
+        {
+            d: 'M17 11a5 5 0 1 0-10 0a5 5 0 1 0 10 0M17 6v10M9 2h6M2 21h4m4 0h4m4 0h4',
+            key: 'romanization',
+        },
+    ],
+]);

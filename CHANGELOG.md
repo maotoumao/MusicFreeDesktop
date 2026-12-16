@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### 变更
 
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
+- 调整了音译歌词按钮的图标
 
 ### 修复
 
@@ -51,6 +52,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Changed
 
 - Update notes show category tags on the left and leave more space between entries.
+- New icon for the romanization lyrics button
 
 ### Fixed
 
