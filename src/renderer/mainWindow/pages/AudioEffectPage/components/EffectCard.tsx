@@ -10,6 +10,7 @@ import { Button } from '@renderer/mainWindow/components/ui/Button';
 import { Chip } from '@renderer/mainWindow/components/ui/Chip';
 import { ProgressBar } from '@renderer/mainWindow/components/ui/ProgressBar';
 import { useExportEffectPack } from '../hooks/useExportEffectPack';
+import { effectIconOf } from '../lib/effectIcon';
 import { knobLabel, presetLabel } from '../lib/presetLabel';
 import { SectionCard } from './SectionCard';
 
@@ -19,7 +20,7 @@ interface EffectCardProps {
 }
 
 /**
- * EffectCard — 音效：内置音效（来自引擎）+ 音效包里的音效，单选（含「无」）；选中项的旋钮
+ * EffectCard — 音效：内置音效（来自引擎）+ 音效包里的音效，单选（含「无」），chip 前带与 Android 同一套图标；选中项的旋钮
  *
  * 旋钮拖动只预览，松手提交；「恢复默认」把旋钮放回预设默认值。
  */
@@ -30,6 +31,7 @@ export function EffectCard({ disabled }: EffectCardProps) {
     const slot = useEffectSlot();
     const exportPack = useExportEffectPack();
 
+    const NoneIcon = effectIconOf(null);
     const selected = slot.presetId ? presets.find((p) => p.id === slot.presetId) : undefined;
     const knobValues = selected ? slot.knobs[selected.id] : undefined;
 
@@ -71,17 +73,20 @@ export function EffectCard({ disabled }: EffectCardProps) {
             <div className="p-audio-effect__chips">
                 <Chip
                     label={t('audio_effect.none')}
+                    prefix={<NoneIcon size={14} />}
                     active={!slot.presetId}
                     disabled={disabled}
                     onClick={() => audioEffect.selectEffect(null)}
                 />
                 {presets.map((preset) => {
                     const name = presetLabel(t, preset);
+                    const Icon = effectIconOf(preset);
                     return (
                         <Chip
                             key={preset.id}
                             label={name}
                             title={name}
+                            prefix={<Icon size={14} />}
                             className="p-audio-effect__chip"
                             active={preset.id === slot.presetId}
                             disabled={disabled}
