@@ -4,11 +4,13 @@
  * 状态的真相在 appConfig（`audioEffect.eq / effect / packs`），atoms 是它的反应式镜像；
  * 每次改动：更新 atom →（需要时）落库 → 用共用核心 composeChain 编排成扁平链 → EffectGraph.update。
  * 拖动（均衡滑块、旋钮）只更新 atom 和图，松手时调 commit* 落库。
- * 没有总开关：均衡「原声」+ 音效「无」编排出空链（直通），就是关闭音效。
+ * 没有总开关：均衡「原声」+ 音效「无」就是关闭音效。共用余量 −3 dB 由播放器施加在 <audio>.volume 上
+ *（见 audioController），所以编排时把它当宿主前级增益传入：关态编排出空链（直通），开态 _headroom 只补差值。
  * Web Audio 按需接入：第一次编排出非空链时才接入播放器，此前播放链路完全不变。
  */
 import { getDefaultStore } from 'jotai';
-import { composeChain, type ComposeState } from '@common/audioEffect/compose';
+import { composeChain, isEffectActive, type ComposeState } from '@common/audioEffect/compose';
+import { SHARED_HEADROOM_DB } from '@common/audioEffect/loudness';
 import { builtinPeakGainDb, isBuiltinEffectId } from '@common/audioEffect/builtins';
 import { builtinEqCurve, builtinEqPreset, isBuiltinPresetId } from '@common/audioEffect/presets';
 import { GRAPHIC_EQ } from '@common/audioEffect/limits';
@@ -306,8 +308,10 @@ class AudioEffect {
                 const effect = builtins.find((b) => b.id === engineId);
                 return effect ? builtinPeakGainDb(effect) : 0;
             },
+            // 播放器已在 <audio>.volume 上施加了 −A
+            -SHARED_HEADROOM_DB,
         );
-        store.set(activeAtom, chain.nodes.length > 0);
+        store.set(activeAtom, isEffectActive(chain));
         if (!this.graph) {
             // 还没出过非空链：不接入，播放链路保持原样；接入或建图失败过就不再试（播放保持干声）
             if (chain.nodes.length === 0 || !this.host || this.attachFailed) return;

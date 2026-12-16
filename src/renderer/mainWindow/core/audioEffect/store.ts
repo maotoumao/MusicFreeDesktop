@@ -38,7 +38,7 @@ export const builtinEffectPresetsAtom = atom<IAudioEffectPreset[]>((get) =>
     get(engineAtom).builtins.map(builtinEffectPreset),
 );
 
-/** 当前编排出的链有实际处理（非空）；均衡「原声」+ 音效「无」时为 false，即音效关闭 */
+/** 当前编排出的链有实际处理（isEffectActive）；均衡「原声」+ 音效「无」时为 false，即音效关闭 */
 export const activeAtom = atom(false);
 
 /** 均衡器：10 段曲线（拖动中实时更新）、选中的均衡预设、自定义曲线快照 */

@@ -9,6 +9,7 @@ import EventEmitter from 'eventemitter3';
 import Hls from 'hls.js';
 import type { IMusicItemSlim } from '@appTypes/infra/playlist';
 import { PlayerState, ErrorReason } from '@common/constant';
+import { SHARED_HEADROOM_DB } from '@common/audioEffect/loudness';
 import requestForwarder from '@infra/requestForwarder/renderer';
 import { reloadAt } from './proxyReload';
 import { WebAudioOutput, type IAudioEffectHost } from './webAudioOutput';
@@ -63,6 +64,12 @@ export interface IAudioController extends EventEmitter<IAudioControllerEvents> {
 
 // ─── WebAudioController 实现 ───
 
+/**
+ * 音效的共用余量 −A 施加在 <audio>.volume 上：它在 Web Audio 图之前生效（即在音效的限幅器之前），
+ * 没接入 Web Audio 时也生效，关音效不必为此强制接入
+ */
+const SHARED_HEADROOM_GAIN = 10 ** (-SHARED_HEADROOM_DB / 20);
+
 class WebAudioController extends EventEmitter<IAudioControllerEvents> implements IAudioController {
     private audio: HTMLAudioElement;
     private output: WebAudioOutput;
@@ -83,6 +90,8 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
     private _seekWhenReady: number | null = null;
     /** 当前音源已报错，不可复用 */
     private _sourceFailed = false;
+    /** 用户音量（0..1）；audio.volume 是它乘以共用余量后的值，对外（volumeChange）只报这份 */
+    private _volume = 1;
 
     get playerState(): PlayerState {
         return this._playerState;
@@ -110,6 +119,7 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
         this.audio = new Audio();
         this.audio.preload = 'auto';
         this.audio.controls = false;
+        this.audio.volume = this._volume * SHARED_HEADROOM_GAIN;
         this.output = new WebAudioOutput(this.audio, () => this.routeThroughProxy());
         this.bindEvents();
     }
@@ -242,7 +252,9 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
     }
 
     setVolume(volume: number): void {
-        this.audio.volume = Math.max(0, Math.min(1, volume));
+        const userVolume = Math.max(0, Math.min(1, volume));
+        this.audio.volume = userVolume * SHARED_HEADROOM_GAIN;
+        this._volume = userVolume;
     }
 
     setSpeed(speed: number): void {
@@ -306,7 +318,8 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
         };
 
         this.audio.onvolumechange = () => {
-            this.emit('volumeChange', this.audio.volume);
+            // 报用户音量，不从 audio.volume 除回去（免得浮点尾差写进持久化）
+            this.emit('volumeChange', this._volume);
         };
 
         this.audio.onratechange = () => {
