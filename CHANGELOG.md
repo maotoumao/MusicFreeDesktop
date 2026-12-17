@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 修复 Windows 安装版点击插件安装链接没有反应的问题
 - 修复安全问题：Win7 版和 macOS 旧版的动态主题可以访问本机文件
 - 修复 macOS 上启动时弹出报错的问题（[#499](https://github.com/maotoumao/MusicFreeDesktop/issues/499)）
+- 修复断点续传的下载可能保存成损坏文件的问题（[#501](https://github.com/maotoumao/MusicFreeDesktop/issues/501)）
 
 ### 开发者
 
@@ -67,6 +68,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - On the Windows installed version, plugin install links did nothing when clicked.
 - Security issue: dynamic themes could access local files on the Win7 and legacy macOS builds.
 - On macOS, an error message appeared at launch ([#499](https://github.com/maotoumao/MusicFreeDesktop/issues/499)).
+- Resumed downloads could be saved as corrupted files ([#501](https://github.com/maotoumao/MusicFreeDesktop/issues/501)).
 
 ### Developers
 
