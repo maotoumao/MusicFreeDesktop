@@ -6,6 +6,7 @@ import trackPlayer from '@renderer/mainWindow/core/trackPlayer';
 import { SongTable, type RowInteractionDetail } from '../../components/business/SongTable';
 import { FavoriteButton } from '../../components/business/FavoriteButton';
 import { DownloadButton } from '../../components/business/DownloadButton';
+import { AddToQueueButton } from '../../components/business/AddToQueueButton';
 import { SongToolbar } from '../../components/ui/SongToolbar';
 import { MediaGrid } from '../../components/ui/MediaGrid';
 import { TabBar, type TabItem } from '../../components/ui/TabBar';
@@ -122,7 +123,11 @@ export default function ArtistPage() {
                             <SongToolbar
                                 onPlayAll={handlePlayAll}
                                 disabled={musicWorks.data.length === 0}
-                            />
+                            >
+                                <AddToQueueButton
+                                    musicItems={musicWorks.data as IMusic.IMusicItem[]}
+                                />
+                            </SongToolbar>
                             <SongTable
                                 data={musicWorks.data as IMusic.IMusicItem[]}
                                 requestStatus={

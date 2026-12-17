@@ -25,6 +25,7 @@ import { PlaylistHeader } from '../../components/ui/PlaylistHeader';
 import { SongTable, type RowInteractionDetail } from '../../components/business/SongTable';
 import { FavoriteButton } from '../../components/business/FavoriteButton';
 import { DownloadButton } from '../../components/business/DownloadButton';
+import { AddToQueueButton } from '../../components/business/AddToQueueButton';
 import { SongToolbar } from '../../components/ui/SongToolbar';
 import { ListFooter } from '../../components/ui/ListFooter';
 import { StatusPlaceholder } from '../../components/ui/StatusPlaceholder';
@@ -252,6 +253,7 @@ export default function LocalPlaylistPage() {
                     onPlayAll={handlePlayAll}
                     disabled={isEmpty}
                 >
+                    <AddToQueueButton musicItems={filteredList} />
                     <Button
                         variant="secondary"
                         size="md"

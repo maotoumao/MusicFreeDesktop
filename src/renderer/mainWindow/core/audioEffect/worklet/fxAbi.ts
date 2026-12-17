@@ -1,5 +1,5 @@
 /**
- * 音效引擎 wasm 的 C ABI 绑定（对齐私有引擎仓库的 fx_c.h；纯 TS，worklet 与主线程共用，可直接 node --test）
+ * 音效引擎 wasm 的 C ABI 绑定（纯 TS，worklet 与主线程共用，可直接 node --test）
  *
  * - 导出名与头文件函数名一致；emscripten 产物可能带下划线前缀（_fx_create），两种都认
  * - 指针 / size_t 均为 wasm32 的 i32；fx_engine* 句柄为 0 表示 NULL
@@ -7,7 +7,7 @@
  * - worklet 作用域里不一定有 TextEncoder / TextDecoder，UTF-8 自己编解码
  */
 
-/** fx_c.h 的导出（已去掉下划线前缀） */
+/** 引擎 C ABI 的导出（已去掉下划线前缀） */
 export interface IFxWasmExports {
     memory: WebAssembly.Memory;
     /** 创建并 configure；失败返回 0（NULL） */

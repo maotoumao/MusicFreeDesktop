@@ -26,6 +26,7 @@ import { setupLyricClock } from './lyricClock';
 import type { ICurrentLyric, IPlayOptions, IResolveSourceOptions } from './types';
 import { isHigherQuality, resolveSourcePreferLocal } from './resolveSourcePreferLocal';
 import { sourceCache } from './sourceCache';
+import { fetchPlaybackSource, similarRetry } from './playbackSource';
 import {
     store,
     currentMusicAtom,
@@ -191,7 +192,9 @@ class TrackPlayer {
 
             try {
                 // 优先使用已下载的本地文件，否则调用插件获取
-                const result = await this.resolveSource(musicItem, defaultQuality);
+                const result = await this.resolveSource(musicItem, defaultQuality, {
+                    skipSimilar: true,
+                });
 
                 if (result?.url && this.isCurrentMusic(savedMusic)) {
                     this.audioController.setTrackSource(result, musicItem);
@@ -434,8 +437,8 @@ class TrackPlayer {
 
     resume(): void {
         if (!this.audioController.hasSource) {
-            // 无音源（如恢复失败），尝试重新加载当前曲目
-            const idx = this.playQueue.getCurrentIndex();
+            // 无音源（如恢复失败），尝试重新加载当前曲目；没有当前歌（空队列加入歌曲后）从第一首开始
+            const idx = Math.max(this.playQueue.getCurrentIndex(), 0);
             if (idx >= 0) {
                 this.playIndex(idx, { restartOnSameMedia: true }).catch(() => {});
             }
@@ -626,7 +629,10 @@ class TrackPlayer {
         });
 
         this.audioController.on('error', (_reason, _detail) => {
-            this.handlePlayError(this.playQueue.getCurrentMusic(), _detail);
+            const music = this.playQueue.getCurrentMusic();
+            const retry = () => this.resumeFromTruncation(0, { similarOnly: true }); // 换相似歌重播
+            if (!similarRetry.handle(music, this.loadSeq, retry))
+                this.handlePlayError(music, _detail);
         });
 
         this.audioController.on('volumeChange', (volume) => {
@@ -673,6 +679,7 @@ class TrackPlayer {
 
     private async handlePlayError(musicItem: IMusicItemSlim | null, _error?: any): Promise<void> {
         if (musicItem) sourceCache.invalidate(musicItem); // 缓存的链接可能已失效，下次重新解析
+        this.audioController.pause(); // 清掉残留的播放请求（降级 fetch 失败后会保留），之后切音质不自己开播
         this.resetProgress();
         this.consecutiveErrors++;
 
@@ -722,9 +729,9 @@ class TrackPlayer {
 
     /**
      * 流被截断时从断点续播：重新拉源（避免签名 URL 过期）并 seek 回截断位置。
-     * 复用切换音质的原地换源范式，不调 setCurrentMusic（歌曲未变）。
+     * 原地换源、不调 setCurrentMusic（歌曲未变）；播放出错后换相似歌重播也走这里（similarOnly）。
      */
-    private async resumeFromTruncation(seekTime: number): Promise<void> {
+    private async resumeFromTruncation(seekTime: number, opts?: IResolveSourceOptions) {
         const target = this.playQueue.getCurrentMusic();
         if (!target) return;
 
@@ -734,18 +741,24 @@ class TrackPlayer {
             const fullItem = await playlistManager.getRawMusicItem(target.platform, target.id);
             const musicItem = fullItem ?? (target as IMusic.IMusicItem);
             sourceCache.invalidate(musicItem); // 续播要拿新链接，不用缓存
-            const result = await this.resolveSource(musicItem, store.get(qualityAtom));
+            const result = await this.resolveSource(musicItem, store.get(qualityAtom), opts);
 
             if (seq !== this.loadSeq) return; // 续播期间被切歌，放弃
             if (!result?.url) throw new Error('No media source');
 
+            // 出错后的换源按此刻的播放意图（出错前没在播、换源期间暂停了都不开播）；截断续播照旧开播
+            const shouldPlay = !opts?.similarOnly || this.audioController.isPlayRequested;
             this.audioController.setTrackSource(result, musicItem);
             this.audioController.seekTo(seekTime);
-            this.audioController.play();
+            if (shouldPlay) this.audioController.play();
+            else store.set(playerStateAtom, this.audioController.playerState);
             if (result.quality) store.set(qualityAtom, result.quality);
         } catch (e) {
             if (seq !== this.loadSeq) return;
-            await this.handlePlayError(target, e);
+            // 换源也失败、此刻又没要求播放（暂停了或本来没在播）：停在这首，不按「播放失败时」跳歌开播
+            if (opts?.similarOnly && !this.audioController.isPlayRequested) {
+                store.set(playerStateAtom, this.audioController.playerState);
+            } else await this.handlePlayError(target, e);
         }
     }
 
@@ -841,7 +854,7 @@ class TrackPlayer {
             acceptLocalFallback: opts?.acceptLocalFallback,
             tryLocal: (targetQuality) => this.tryLocalSource(musicItem, targetQuality),
             fetchFromPlugin: () =>
-                sourceCache.resolve(pluginManager.adapters.getMediaSource, {
+                fetchPlaybackSource(opts, {
                     hash: pluginManager.getPluginByPlatform(musicItem.platform)?.hash ?? '',
                     musicItem,
                     quality,

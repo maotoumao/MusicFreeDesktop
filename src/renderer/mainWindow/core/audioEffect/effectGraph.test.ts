@@ -253,7 +253,7 @@ describe('EffectGraph 卷积湿声峰值补偿', () => {
         fs.readFileSync(path.resolve(__dirname, '../../native_modules/AudioFx/AudioFx.wasm')),
     );
     const SR = 48000;
-    /** 99 Hz 共振 + 弱 2.5 kHz：normalize 后 comp ≈ −15.054 dB（引擎仓库 Python 参考值） */
+    /** 99 Hz 共振 + 弱 2.5 kHz：normalize 后 comp ≈ −15.054 dB（参考实现算出的值） */
     const resonant = Float32Array.from({ length: SR }, (_, i) => {
         const low = Math.exp(-i / (0.3 * SR)) * Math.sin((2 * Math.PI * 99 * i) / SR);
         const high = 0.05 * Math.exp(-i / (0.05 * SR)) * Math.sin((2 * Math.PI * 2500 * i) / SR);

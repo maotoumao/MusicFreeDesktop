@@ -2,8 +2,8 @@
  * 卷积湿声峰值补偿（主线程）
  *
  * 桌面卷积用 Web Audio ConvolverNode（Chromium 自己按规范 normalize），湿声 GainNode 要设成 wet·comp。
- * comp 由引擎 C ABI fx_ir_wet_compensation 算，与 Android 引擎内部是同一个函数（定义见私有引擎仓库
- * ALGORITHMS.md §8；链首余量按 CONVOLVER_WET_PEAK_DB 计入，见 @common/audioEffect/compose）。
+ * comp 由引擎 C ABI fx_ir_wet_compensation 算，与 Android 引擎内部是同一个函数
+ * （链首余量按 CONVOLVER_WET_PEAK_DB 计入，见 @common/audioEffect/compose）。
  * worklet 里的引擎实例拿不到解码后的 ir，所以每次在主线程临时实例化一个，用完即弃（只在解出新 ir 时算）。
  * 算不出（模块缺导出、实例化失败、内存不足）一律按 1（不补偿）：引擎不可用时整链本来就退回原声。
  * 返回 0 = ir 频谱溢出（极大的有限值）：卷积会出 Inf，调用方不接 ConvolverNode、只出干声。

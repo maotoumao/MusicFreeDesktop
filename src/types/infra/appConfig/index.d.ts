@@ -52,6 +52,8 @@ interface _IAppConfig {
     'playMusic.clickMusicList': 'normal' | 'replace';
     /** 播放失败时 */
     'playMusic.playError': 'pause' | 'skip';
+    /** 播放失败时尝试从其他插件找相似歌曲 */
+    'playMusic.tryChangeSourceWhenPlayFail': boolean;
     /** 输出设备 */
     'playMusic.audioOutputDevice': IAudioOutputDevice | null;
     /** 设备变化时 */

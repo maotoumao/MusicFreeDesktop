@@ -102,6 +102,7 @@
         "empty_title": "Playlist is empty",
         "empty_desc": "Try adding some songs you like",
         "local_load_error": "Failed to load playlist",
+        "reorder_error": "Couldn't save the playlist order",
         "add_to_favorites": "Add to favorites",
         "remove_from_favorites": "Remove from favorites"
     },
@@ -136,7 +137,10 @@
         "play_or_pause": "Play/Pause",
         "repeat_mode": "Repeat Mode",
         "collapse_player_detail": "Collapse player details",
-        "play_all": "Play All"
+        "play_all": "Play All",
+        "add_to_queue": "Add to Queue",
+        "added_to_queue": "Added {{count}} song(s) to the queue",
+        "all_in_queue": "All songs are already in the queue"
     },
     "lyric": {
         "search": "Search Lyrics",
@@ -392,6 +396,8 @@
             "play_error_desc": "Behavior when current song cannot play",
             "skip_to_next": "Skip to next",
             "pause": "Pause playback",
+            "try_change_source_label": "Try another source when playback fails",
+            "try_change_source_desc": "Looks for a similar song from other plugins",
             "output_device_label": "Audio output device",
             "output_device_desc": "Select current playback output",
             "system_default": "System default",

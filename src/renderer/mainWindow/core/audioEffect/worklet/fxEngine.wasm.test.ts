@@ -1,6 +1,6 @@
 /**
  * 真实引擎（native_modules/AudioFx/AudioFx.wasm）经本宿主驱动的冒烟：
- * 内置清单、gain、内置音效、换链。只验证宿主接线，算法正确性由引擎仓库自己的测试负责
+ * 内置清单、gain、内置音效、换链。只验证宿主接线，不验证算法本身
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';

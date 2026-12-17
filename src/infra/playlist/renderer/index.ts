@@ -55,7 +55,6 @@ interface IMod {
     getStarredPlaylists(): Promise<IStarredPlaylistItem[]>;
     starPlaylist(playlist: IMusic.IPlaylistItem): Promise<void>;
     unstarPlaylist(platform: string, id: string): Promise<void>;
-    setStarredOrder(orderedKeys: IMedia.IMediaBase[]): Promise<void>;
     // ─── 播放队列 ───
     playQueueGetAll(): Promise<IMusicItemSlim[]>;
     playQueueSet(items: IMusic.IMusicItem[], fromPlaylistId?: string): Promise<void>;
@@ -95,6 +94,7 @@ const musicListAtom = atom<IMusicItemSlim[]>([]);
 
 /** 正在加载歌单详情 */
 const isLoadingPlaylistAtom = atom(false);
+export { playlistsAtom, starredPlaylistsAtom }; // 供 ./playlistOrder 乐观更新侧栏顺序
 
 // ═══════════════════════════════════════════════════════
 // PlaylistRenderer
@@ -525,11 +525,6 @@ class PlaylistRenderer {
         }
     }
 
-    async setStarredPlaylists(orderedKeys: IMedia.IMediaBase[]): Promise<void> {
-        await mod.setStarredOrder(orderedKeys);
-        store.set(starredPlaylistsAtom, await mod.getStarredPlaylists());
-    }
-
     // ─── 歌单详情（全量加载） ───
 
     async openPlaylist(playlistId: string): Promise<ILocalPlaylistDetail | null> {
@@ -557,6 +552,13 @@ class PlaylistRenderer {
 
     getCurrentMusicList(): IMusicItemSlim[] {
         return store.get(musicListAtom);
+    }
+
+    /** 读取任一歌单的全部歌曲，不切换当前歌单（排在已入队的写入之后，读到的已包含这些写入） */
+    async getPlaylistMusicList(playlistId: string): Promise<IMusicItemSlim[]> {
+        const outcome = await this.readInQueue(playlistId, () => true);
+        if ('error' in outcome) throw outcome.error;
+        return ('detail' in outcome && outcome.detail?.musicList) || [];
     }
 
     // ─── Favorite（同步 O(1)） ───

@@ -127,6 +127,15 @@
             background-color: var(--color-fill-brand-muted);
             color: var(--color-text-brand);
         }
+
+        // 拖动排序中：浮在同组其他项之上，用不透明底色盖住下面的项（选中项保留选中文字色）
+        &.is-dragging {
+            position: relative;
+            z-index: 1;
+            background-color: var(--color-bg-popover);
+            box-shadow: var(--shadow-md);
+            cursor: grabbing;
+        }
     }
 
     &__nav-icon {

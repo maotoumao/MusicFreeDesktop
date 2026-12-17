@@ -2,6 +2,8 @@ import { useCallback, type MouseEvent } from 'react';
 import { ListMusic, Heart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NavigateFunction } from 'react-router';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { DEFAULT_FAVORITE_PLAYLIST_ID } from '@infra/playlist/common/constant';
 import { showContextMenu } from '../../ui/ContextMenu/contextMenuManager';
 import { localPlaylistRoute } from '../../../routes';
@@ -22,6 +24,11 @@ export default function LocalPlaylistNavItem({
     const isFavorite = playlist.id === DEFAULT_FAVORITE_PLAYLIST_ID;
     const Icon = isFavorite ? Heart : ListMusic;
     const playlistPath = localPlaylistRoute(playlist.id);
+    // 「我喜欢」固定在最前：不可拖动，也不作为落点（不在 SortableGroup 的 ids 里）
+    const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
+        id: playlist.id,
+        disabled: { draggable: isFavorite, droppable: isFavorite },
+    });
 
     const handleClick = useCallback(() => {
         navigate(playlistPath);
@@ -45,8 +52,13 @@ export default function LocalPlaylistNavItem({
 
     return (
         <button
-            className={`l-sidebar__nav-item${pathname === playlistPath ? ' is-active' : ''}`}
+            ref={setNodeRef}
+            className={`l-sidebar__nav-item${pathname === playlistPath ? ' is-active' : ''}${
+                isDragging ? ' is-dragging' : ''
+            }`}
+            style={{ transform: CSS.Translate.toString(transform), transition }}
             type="button"
+            {...listeners}
             onClick={handleClick}
             onContextMenu={handleContextMenu}
         >

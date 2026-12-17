@@ -102,6 +102,7 @@
         "empty_title": "歌单是空的",
         "empty_desc": "试试添加一些喜欢的歌曲吧",
         "local_load_error": "歌单加载失败",
+        "reorder_error": "歌单顺序保存失败",
         "add_to_favorites": "添加到我喜欢",
         "remove_from_favorites": "从我喜欢中移除"
     },
@@ -136,7 +137,10 @@
         "play_or_pause": "播放/暂停",
         "repeat_mode": "循环模式",
         "collapse_player_detail": "收起播放详情",
-        "play_all": "播放全部"
+        "play_all": "播放全部",
+        "add_to_queue": "添加到播放列表",
+        "added_to_queue": "已添加 {{count}} 首到播放列表",
+        "all_in_queue": "歌曲都已在播放列表中"
     },
     "lyric": {
         "search": "搜索歌词",
@@ -392,6 +396,8 @@
             "play_error_desc": "当前歌曲无法播放时的行为",
             "skip_to_next": "跳到下一首",
             "pause": "暂停播放",
+            "try_change_source_label": "播放失败时尝试更换音源",
+            "try_change_source_desc": "从其他插件查找相似歌曲",
             "output_device_label": "音频输出设备",
             "output_device_desc": "选择当前播放输出",
             "system_default": "系统默认",

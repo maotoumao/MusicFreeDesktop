@@ -39,6 +39,18 @@ function getLogoPath(): string {
     return path.resolve(globalContext.appPath.res, 'logo.png');
 }
 
+/** 托盘图标：macOS 菜单栏用单色模板图（系统按浅色 / 深色菜单栏着色，自动取 @2x），其他平台用彩色 logo */
+function createTrayIcon(): Electron.NativeImage {
+    if (process.platform === 'darwin') {
+        const icon = nativeImage.createFromPath(
+            path.resolve(globalContext.appPath.res, 'trayTemplate.png'),
+        );
+        icon.setTemplateImage(true);
+        return icon;
+    }
+    return nativeImage.createFromPath(getLogoPath()).resize({ width: 32, height: 32 });
+}
+
 // ─── 需要监听的配置 key ───
 
 const OBSERVED_CONFIG_KEYS: Array<keyof IAppConfig> = [
@@ -70,12 +82,7 @@ class AppTray {
         this.setupApplicationMenu();
 
         // 创建托盘图标
-        const tray = new Tray(
-            nativeImage.createFromPath(getLogoPath()).resize({
-                width: 32,
-                height: 32,
-            }),
-        );
+        const tray = new Tray(createTrayIcon());
 
         // 点击行为: 单击/双击展示主窗口，其他平台双击
         tray.on('click', () => {

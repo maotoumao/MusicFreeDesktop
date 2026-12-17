@@ -1,7 +1,6 @@
 /**
  * 卷积湿声峰值补偿：经真实引擎 wasm（native_modules/AudioFx/AudioFx.wasm）的 fx_ir_wet_compensation 求值。
- * 参考值来自引擎仓库的 Python 参考实现，
- * 这里只验证主线程接线（planar 排布、normalize、失败回退），算法正确性由引擎仓库自己的测试负责
+ * 参考值来自参考实现；这里只验证主线程接线（planar 排布、normalize、失败回退），不验证算法本身
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';

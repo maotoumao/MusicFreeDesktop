@@ -136,7 +136,7 @@ interface Knob {
 
 type PresetKind = 'eq' | 'effect';
 
-/** 引擎清单里的一个旋钮（形状以引擎 Builtins.h 为准；目前引擎给的都是 0..1） */
+/** 引擎清单里的一个旋钮（目前引擎给的都是 0..1） */
 interface BuiltinKnobSpec {
     /** 旋钮名：链里 knobs 的键，也是 fxSetParam 的 param */
     id: string;

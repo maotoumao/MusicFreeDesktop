@@ -203,6 +203,16 @@ export class DownloadTask {
                 response.data.destroy();
                 throw new Error(`Range mismatch: expected ${existingBytes}, got ${rangeStart}`);
             }
+            // 已有字节时，Content-Range 缺失、无法解析或区间不合法（终点在起点前、总长不大于终点；总长 * 不核对）
+            // 都说明不知道这段数据接在哪里，同样按失败处理；从头下载（没有已有字节）时不要求（#501）
+            const rangeValid =
+                range &&
+                rangeEnd >= rangeStart &&
+                (Number.isNaN(rangeSize) || rangeSize > rangeEnd);
+            if (isPartial && existingBytes > 0 && !rangeValid) {
+                response.data.destroy();
+                throw new Error('Missing or invalid Content-Range on a 206 response');
+            }
             const startBytes = isPartial ? existingBytes : 0;
             const totalBytes = isPartial
                 ? rangeTotal > 0
