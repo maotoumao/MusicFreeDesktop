@@ -32,6 +32,7 @@ import {
 } from '../common/constant';
 import { createQueries, type IPlaylistQueries } from './queries';
 import { registerLegacyOrderFix } from './legacyOrderFix';
+import { registerPlaylistOrder } from './playlistOrder';
 import { musicItemArtwork, musicItemRaw, withShownArtwork } from '@common/musicItemToSlim';
 import { safeStringify, safeParse } from '@common/safeSerialize';
 import type { IBackupProvider, IBackupPlaylist, RestoreMode } from '@appTypes/infra/backup';
@@ -518,20 +519,7 @@ class PlaylistManager {
         ipcMain.handle(IPC.UNSTAR_PLAYLIST, (_evt, platform: string, id: string) => {
             this.queries.deleteStarredPlaylist.run({ platform, id });
         });
-
-        ipcMain.handle(IPC.SET_STARRED_ORDER, (_evt, orderedKeys: IMedia.IMediaBase[]) => {
-            const db = this.db.getDatabase();
-            const reorder = db.transaction((keys: IMedia.IMediaBase[]) => {
-                for (let i = 0; i < keys.length; i++) {
-                    this.queries.updateStarredOrder.run({
-                        platform: keys[i].platform,
-                        id: String(keys[i].id),
-                        sortOrder: i,
-                    });
-                }
-            });
-            reorder(orderedKeys);
-        });
+        registerPlaylistOrder(this.db, this.queries, (e) => this.broadcastPlaylistEvent(e));
 
         // ─── 播放队列 ────────────────────────
 

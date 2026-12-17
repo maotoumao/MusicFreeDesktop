@@ -55,7 +55,6 @@ interface IMod {
     getStarredPlaylists(): Promise<IStarredPlaylistItem[]>;
     starPlaylist(playlist: IMusic.IPlaylistItem): Promise<void>;
     unstarPlaylist(platform: string, id: string): Promise<void>;
-    setStarredOrder(orderedKeys: IMedia.IMediaBase[]): Promise<void>;
     // ─── 播放队列 ───
     playQueueGetAll(): Promise<IMusicItemSlim[]>;
     playQueueSet(items: IMusic.IMusicItem[], fromPlaylistId?: string): Promise<void>;
@@ -95,6 +94,7 @@ const musicListAtom = atom<IMusicItemSlim[]>([]);
 
 /** 正在加载歌单详情 */
 const isLoadingPlaylistAtom = atom(false);
+export { playlistsAtom, starredPlaylistsAtom }; // 供 ./playlistOrder 乐观更新侧栏顺序
 
 // ═══════════════════════════════════════════════════════
 // PlaylistRenderer
@@ -523,11 +523,6 @@ class PlaylistRenderer {
         } catch (e) {
             this.events.emit('error', e instanceof Error ? e : new Error(String(e)));
         }
-    }
-
-    async setStarredPlaylists(orderedKeys: IMedia.IMediaBase[]): Promise<void> {
-        await mod.setStarredOrder(orderedKeys);
-        store.set(starredPlaylistsAtom, await mod.getStarredPlaylists());
     }
 
     // ─── 歌单详情（全量加载） ───

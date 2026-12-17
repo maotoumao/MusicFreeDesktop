@@ -102,6 +102,7 @@
         "empty_title": "Playlist is empty",
         "empty_desc": "Try adding some songs you like",
         "local_load_error": "Failed to load playlist",
+        "reorder_error": "Couldn't save the playlist order",
         "add_to_favorites": "Add to favorites",
         "remove_from_favorites": "Remove from favorites"
     },

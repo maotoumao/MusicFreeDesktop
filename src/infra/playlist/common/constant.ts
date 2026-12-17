@@ -39,6 +39,8 @@ export const IPC = {
     CREATE_PLAYLIST: '@infra/playlist/create-playlist',
     DELETE_PLAYLIST: '@infra/playlist/delete-playlist',
     UPDATE_PLAYLIST: '@infra/playlist/update-playlist',
+    /** 侧栏拖动排序：按传入的 id 顺序重写本地歌单的 sort_order（「我喜欢」固定在最前） */
+    SET_PLAYLIST_ORDER: '@infra/playlist/set-playlist-order',
     CLEAR_PLAYLIST: '@infra/playlist/clear-playlist',
 
     // ─── 歌曲操作 ───

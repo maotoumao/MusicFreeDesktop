@@ -102,6 +102,7 @@
         "empty_title": "歌單是空的",
         "empty_desc": "試試添加一些喜歡的歌曲吧",
         "local_load_error": "歌單載入失敗",
+        "reorder_error": "歌單順序儲存失敗",
         "add_to_favorites": "加入我喜歡",
         "remove_from_favorites": "從我喜歡中移除"
     },

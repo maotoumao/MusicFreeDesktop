@@ -26,6 +26,8 @@ const mod = {
     updatePlaylist: (params: IUpdatePlaylistParams) =>
         ipcRenderer.invoke(IPC.UPDATE_PLAYLIST, params),
     clearPlaylist: (playlistId: string) => ipcRenderer.invoke(IPC.CLEAR_PLAYLIST, playlistId),
+    setPlaylistOrder: (orderedIds: string[]) =>
+        ipcRenderer.invoke(IPC.SET_PLAYLIST_ORDER, orderedIds),
 
     // ─── 歌曲 ───
     addMusic: (
