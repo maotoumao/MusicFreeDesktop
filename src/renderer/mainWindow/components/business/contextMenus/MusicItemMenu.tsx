@@ -15,6 +15,7 @@ import i18n from '@infra/i18n/renderer';
 import { LOCAL_PLUGIN_NAME } from '@common/constant';
 import { PLAY_QUEUE_PLAYLIST_ID, DOWNLOADED_PLAYLIST_ID } from '@infra/playlist/common/constant';
 import {
+    Type,
     Fingerprint,
     User,
     Disc3,
@@ -52,7 +53,7 @@ function copyToClipboard(text: string): void {
  * MusicItemMenu — 歌曲右键菜单模板
  *
  * 支持单曲和多选两种场景：
- *   - 单曲：顶部显示 ID / 作者 / 专辑（点击复制）+ 分割线 + 操作项
+ *   - 单曲：顶部显示标题 / ID / 作者 / 专辑（点击复制）+ 分割线 + 操作项
  *   - 多选：仅显示操作项（批量操作）
  */
 export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
@@ -65,6 +66,15 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
     // ── 信息头（仅单曲） ──
     if (isSingle) {
         const singleItem = items[0];
+
+        entries.push({
+            id: 'info-title',
+            icon: <Type />,
+            label: `${i18n.t('media.title')}: ${singleItem.title ?? ''}`,
+            onClick: () => {
+                copyToClipboard(singleItem.title ?? '');
+            },
+        });
 
         entries.push({
             id: 'info-id',
