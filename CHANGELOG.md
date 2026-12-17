@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 修复使用旧版主题时，桌面歌词背景被主题壁纸铺满的问题（[#488](https://github.com/maotoumao/MusicFreeDesktop/issues/488)）
 - 修复排行榜和热门歌单从详情页返回后跳回第一个插件的问题（[#491](https://github.com/maotoumao/MusicFreeDesktop/issues/491)）
 - 修复 Windows 安装版点击插件安装链接没有反应的问题
+- 修复安全问题：Win7 版和 macOS 旧版的动态主题可以访问本机文件
 
 ### 开发者
 
@@ -63,6 +64,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - With older themes, the desktop lyrics background was covered by the theme wallpaper ([#488](https://github.com/maotoumao/MusicFreeDesktop/issues/488)).
 - Going back from a detail page in Top Charts or Popular Playlists jumped to the first plugin tab ([#491](https://github.com/maotoumao/MusicFreeDesktop/issues/491)).
 - On the Windows installed version, plugin install links did nothing when clicked.
+- Security issue: dynamic themes could access local files on the Win7 and legacy macOS builds.
 
 ### Developers
 

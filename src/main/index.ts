@@ -50,6 +50,9 @@ if (process.platform === 'win32') {
 // 禁用 GPU 沙箱，兼容无显卡/驱动异常的机器（不影响性能）
 app.commandLine.appendSwitch('disable-gpu-sandbox');
 
+// sandbox iframe（主题包等）放进独立进程，访问不到主窗口的 preload 接口（Electron 22 默认未开）
+app.commandLine.appendSwitch('enable-features', 'IsolateSandboxedIframes');
+
 // GPU 崩溃自动降级：上次运行若 GPU 崩溃，本次禁用硬件加速
 const gpuCrashFlagPath = path.join(app.getPath('userData'), '.gpu-crash-flag');
 try {
