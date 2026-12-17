@@ -16,10 +16,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 下载管理的已下载列表支持多选，可以批量删除下载记录和本地文件（[#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)）
 - 支持关闭桌面歌词的描边（[#757](https://github.com/maotoumao/MusicFree/issues/757)）
-- 新增音效页（Windows/macOS/Linux），入口在播放设置和播放栏
-- 支持 10 段均衡器（带预设，可自定义）和 11 种可调的内置音效
-- 支持导入和导出 `.mfeffect` 音效包，也可拖入窗口或通过链接导入
-- 支持导入 APO 参数，Windows 和 macOS 可直接打开音效包
+- 新增自研 DSP 音效引擎，从播放设置或播放栏进入
+- 支持 10 段均衡器（12 种预设）和 11 种可调的内置音效
+- 支持导入、导出音效包，可从文件、链接或拖入窗口导入，也支持 APO 参数
+- 支持在 Windows 和 macOS 上双击直接打开音效包
 - 新增「播放失败时尝试更换音源」，从其他插件查找相似歌曲（[#470](https://github.com/maotoumao/MusicFreeDesktop/issues/470)）
 - 支持在歌曲右键菜单里复制歌名（[#487](https://github.com/maotoumao/MusicFreeDesktop/issues/487)）
 - 支持把歌单、专辑或榜单里的歌曲添加到播放列表（[#486](https://github.com/maotoumao/MusicFreeDesktop/issues/486)）
@@ -29,7 +29,6 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
 - 调整了音译歌词按钮的图标
-- 整体播放音量调低了约 3 dB，开关音效时音量基本不变
 - 优化了 macOS 菜单栏图标，跟随系统的浅色和深色外观（[#496](https://github.com/maotoumao/MusicFreeDesktop/issues/496)）
 
 ### 修复
@@ -54,10 +53,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - The downloaded list in Downloads supports multi-select, to remove records or local files in bulk ([#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)).
 - Desktop lyrics stroke can now be turned off ([#757](https://github.com/maotoumao/MusicFree/issues/757)).
-- Audio effects page on Windows, macOS, and Linux, in Playback settings and the player bar.
-- 10-band EQ with presets and custom curves, plus 11 adjustable built-in effects.
-- Import and export `.mfeffect` packs. Drag them into the window or import them from links.
-- Import Equalizer APO files. Open `.mfeffect` files directly with MusicFree on Windows and macOS.
+- In-house DSP sound effect engine, from Playback settings or the player bar.
+- 10-band EQ with 12 presets, plus 11 adjustable built-in effects.
+- Export effect packs, import them via file, link or drag and drop, and import Equalizer APO files.
+- Double-click effect packs to open them in MusicFree on Windows and macOS.
 - “Try another source when playback fails” looks for a similar song from other plugins ([#470](https://github.com/maotoumao/MusicFreeDesktop/issues/470)).
 - Song titles can be copied from the song's right-click menu ([#487](https://github.com/maotoumao/MusicFreeDesktop/issues/487)).
 - Songs from playlists, albums, and charts can be added to the play queue ([#486](https://github.com/maotoumao/MusicFreeDesktop/issues/486)).
@@ -67,7 +66,6 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - Update notes show category tags on the left and leave more space between entries.
 - New icon for the romanization lyrics button
-- Playback volume is about 3 dB lower overall and stays about the same with effects on or off
 - The macOS menu bar icon now follows the light and dark system appearance ([#496](https://github.com/maotoumao/MusicFreeDesktop/issues/496)).
 
 ### Fixed
