@@ -165,8 +165,12 @@ function restoreWindowState() {
     }
 }
 
+/** 基础模块装配完成前，窗口所需的配置等都还没就绪 */
+let infraReady = false;
+
 app.on('ready', async () => {
     await bootstrapInfra(windowManager);
+    infraReady = true;
     if (systemUtil.wasLaunchedAtLogin()) {
         windowManager.createHiddenMainWindow();
     } else {
@@ -239,6 +243,8 @@ app.on('will-quit', async (event) => {
 });
 
 app.on('activate', () => {
+    // 启动过程中 macOS 也会发 activate：装配完成前忽略，ready 里会自己显示主窗口（#499）
+    if (!infraReady) return;
     // 点击 Dock 图标：主窗口和迷你模式都不可见时（已关闭、收起或开机自启）显示主窗口
     if (!windowManager.isWindowVisible('main') && !windowManager.isMinimode()) {
         windowManager.showWindow('main');
