@@ -1,6 +1,6 @@
 /**
- * 内置音效清单（随闭源引擎分发，契约 §11）：校验引擎给的 JSON，并把每个内置音效包装成可编排的预设
- * 清单形状（以引擎 Builtins.h 为准）：
+ * 内置音效清单：校验引擎给的 JSON，并把每个内置音效包装成可编排的预设
+ * 清单形状：
  *   { chainVersion, builtins: [{ id, nameKey, maxGainDb, peakGainDb, knobs: [{ id, labelKey, min, max, default, step }] }] }
  * 也认旧形状（直接是 builtins 数组，没有 chainVersion）；JSON.parse 出来的对象没有 getter，不必防抛错
  * 包装后的预设只有一个 builtin 节点；旋钮沿用 0..1 → from..to 的线性映射（from / to = 引擎给的 min / max），

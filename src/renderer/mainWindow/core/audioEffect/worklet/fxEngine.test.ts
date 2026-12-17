@@ -6,7 +6,7 @@ import type { IFxWasmExports } from './fxAbi';
 const HANDLE = 4096;
 
 /**
- * 用 JS 模拟 fx_c.h：线性内存 + 简单分配器；fx_process 把交错缓冲乘上 gain；
+ * 用 JS 模拟引擎 C ABI：线性内存 + 简单分配器；fx_process 把交错缓冲乘上 gain；
  * fx_set_chain 在 JSON 首字节不是 '{' 时失败并给出错误串；记录调用
  */
 function fakeWasm(gain = 0.5) {

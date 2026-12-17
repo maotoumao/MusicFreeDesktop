@@ -35,7 +35,7 @@ const CONVOLVER_WET_LOUDNESS_DB = -6;
 
 /**
  * 音乐平均谱权重（48 kHz，1/3 倍频程中心频率 Hz → 归一化权重，已含 K 加权，和为 1）
- * 来源：fx-test-scripts 的 ref.json spectrum48000（89 段 loud / random 音乐，各自按响度归一后对 dB 取平均）
+ * 来源：89 段音乐在 48 kHz 下的平均频谱（各自按响度归一后对 dB 取平均）
  * 只验证过 peaking / shelf；lowpass / highpass / notch / 高 Q 没有数据，由峰值上限兜底
  */
 const MUSIC_SPECTRUM_WEIGHTS: readonly (readonly [number, number])[] = [
@@ -77,8 +77,7 @@ const WEIGHT_SUM = MUSIC_SPECTRUM_WEIGHTS.reduce((sum, [, w]) => sum + w, 0);
 
 /**
  * 内置音效标定表（引擎单位，现在旋钮都是 0..1）
- * 来源：fxrender 渲染 153 段真实音乐的平均 ΔL，2026-12-15，fx-test-scripts/lc_experiment.py pass1；引擎 chainVersion 1
- * 标定所用 fxrender 二进制 sha256 前缀 c5f94d4875cc4e1b（私有引擎仓库本地构建）
+ * 来源：153 段真实音乐渲染前后的平均 ΔL（2026-12-15，引擎 chainVersion 1）
  * 引擎内置算法改了（chainVersion 识别不了纯算法变更）要重测；运行时不比对
  * nightMode 不在表里（恒 0）：它是压缩器，响度随输入电平变化，前级增益补不了
  */

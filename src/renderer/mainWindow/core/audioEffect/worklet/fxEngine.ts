@@ -1,7 +1,7 @@
 /**
  * 音效引擎的 JS 宿主（运行在 AudioWorkletGlobalScope，纯 TS、不依赖 DOM，可直接 node --test）
  *
- * 引擎是闭源 C++ 编译成的 wasm（C ABI 见 fxAbi.ts），这里只做内存搬运：
+ * 引擎是预编译的 wasm（C ABI 见 fxAbi.ts），这里只做内存搬运：
  * Web Audio 的分声道 Float32Array ↔ 引擎的交错缓冲，以及字符串 / 统计结构的编解码。
  */
 import {
