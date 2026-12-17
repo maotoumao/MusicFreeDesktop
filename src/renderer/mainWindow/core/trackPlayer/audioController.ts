@@ -101,9 +101,12 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
         return !this._sourceFailed && (this._sourcePending || this.isAttached);
     }
 
-    /** 是否要求播放：play() / pause() 调用后立即反映，不等播放事件（缓冲中也算要求播放） */
+    /**
+     * 是否要求播放：play() / pause() 调用后立即反映，不等播放事件（缓冲中也算要求播放）。
+     * 降级 fetch 失败后没有挂载音源，仍按失败前的请求算（出错换源要按它决定是否开播）
+     */
     get isPlayRequested(): boolean {
-        return this._sourcePending ? this._playWhenReady : !this.audio.paused;
+        return this._sourcePending || !this.isAttached ? this._playWhenReady : !this.audio.paused;
     }
 
     get position(): number {
@@ -235,11 +238,8 @@ class WebAudioController extends EventEmitter<IAudioControllerEvents> implements
     }
 
     pause(): void {
-        if (this._sourcePending) {
-            this._playWhenReady = false;
-        } else if (this.isAttached) {
-            this.audio.pause();
-        }
+        this._playWhenReady = false;
+        if (!this._sourcePending && this.isAttached) this.audio.pause();
     }
 
     seekTo(seconds: number): void {

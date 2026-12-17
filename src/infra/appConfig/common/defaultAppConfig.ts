@@ -12,6 +12,7 @@ const defaultAppConfig: IAppConfig = {
     'playMusic.clickMusicList': 'replace',
     'playMusic.caseSensitiveInSearch': false,
     'playMusic.playError': 'skip',
+    'playMusic.tryChangeSourceWhenPlayFail': false,
     'playMusic.whenDeviceRemoved': 'play',
     'normal.taskbarThumb': 'window',
     'normal.closeBehavior': 'minimize',

@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 支持 10 段均衡器（带预设，可自定义）和 11 种可调的内置音效
 - 支持导入和导出 `.mfeffect` 音效包，也可拖入窗口或通过链接导入
 - 支持导入 APO 参数，Windows 和 macOS 可直接打开音效包
+- 新增「播放失败时尝试更换音源」，从其他插件查找相似歌曲（[#470](https://github.com/maotoumao/MusicFreeDesktop/issues/470)）
 
 ### 变更
 
@@ -54,6 +55,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 10-band EQ with presets and custom curves, plus 11 adjustable built-in effects.
 - Import and export `.mfeffect` packs. Drag them into the window or import them from links.
 - Import Equalizer APO files. Open `.mfeffect` files directly with MusicFree on Windows and macOS.
+- “Try another source when playback fails” looks for a similar song from other plugins ([#470](https://github.com/maotoumao/MusicFreeDesktop/issues/470)).
 
 ### Changed
 

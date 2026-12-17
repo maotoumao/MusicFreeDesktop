@@ -392,6 +392,8 @@
             "play_error_desc": "當前歌曲無法播放時的行為",
             "skip_to_next": "跳到下一首",
             "pause": "暫停播放",
+            "try_change_source_label": "播放失敗時嘗試更換音源",
+            "try_change_source_desc": "從其他插件尋找相似歌曲",
             "output_device_label": "音頻輸出設備",
             "output_device_desc": "選擇當前播放輸出",
             "system_default": "系統預設",

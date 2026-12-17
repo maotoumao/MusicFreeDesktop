@@ -392,6 +392,8 @@
             "play_error_desc": "Behavior when current song cannot play",
             "skip_to_next": "Skip to next",
             "pause": "Pause playback",
+            "try_change_source_label": "Try another source when playback fails",
+            "try_change_source_desc": "Looks for a similar song from other plugins",
             "output_device_label": "Audio output device",
             "output_device_desc": "Select current playback output",
             "system_default": "System default",
