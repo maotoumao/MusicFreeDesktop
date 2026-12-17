@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
 - 调整了音译歌词按钮的图标
 - 整体播放音量调低了约 3 dB，开关音效时音量基本不变
+- 优化了 macOS 菜单栏图标，跟随系统的浅色和深色外观（[#496](https://github.com/maotoumao/MusicFreeDesktop/issues/496)）
 
 ### 修复
 
@@ -59,6 +60,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Update notes show category tags on the left and leave more space between entries.
 - New icon for the romanization lyrics button
 - Playback volume is about 3 dB lower overall and stays about the same with effects on or off
+- The macOS menu bar icon now follows the light and dark system appearance ([#496](https://github.com/maotoumao/MusicFreeDesktop/issues/496)).
 
 ### Fixed
 
