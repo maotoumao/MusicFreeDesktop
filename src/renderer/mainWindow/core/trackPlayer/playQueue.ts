@@ -163,6 +163,37 @@ class PlayQueue {
         );
     }
 
+    /**
+     * 追加到队尾，跳过已在队列里的歌（不移动位置）与同一批里的重复。
+     * Shuffle 模式下新歌随机分散到还没播的部分，已排好的后续顺序不变。
+     * 返回实际加入的歌曲数。
+     */
+    appendNew(items: (IMusic.IMusicItem | IMusicItemSlim)[]): number {
+        const seen = new Set<string>();
+        const freshSlims: IMusicItemSlim[] = [];
+        const freshItems: IMusic.IMusicItem[] = [];
+        for (const item of items) {
+            const key = this.keyOf(item);
+            if (this.keyToIndex.has(key) || seen.has(key)) continue;
+            seen.add(key);
+            freshSlims.push(musicItemToSlim(item));
+            freshItems.push(item as IMusic.IMusicItem);
+        }
+        if (freshSlims.length === 0) return 0;
+
+        this.slimList = [...this.slimList, ...freshSlims];
+        this.rebuildIndexMap();
+        if (this._isShuffleActive) {
+            this.mergeIntoUpcomingShuffle(freshSlims.map((s) => this.keyOf(s)));
+        }
+        this.syncAtom();
+
+        // afterIndex 超出范围时主进程自动 append；在这里取值，免得排队期间的删除让它落到已有歌曲中间
+        const afterIndex = this.slimList.length;
+        this.mutationQueue.enqueue(() => playQueueBridge.add(freshItems, afterIndex));
+        return freshSlims.length;
+    }
+
     /** 移除指定歌曲 */
     remove(targets: IMedia.IMediaBase | IMedia.IMediaBase[]): void {
         const bases = Array.isArray(targets) ? targets : [targets];
@@ -293,6 +324,30 @@ class PlayQueue {
 
         this.shuffleKeys = currentKey ? [currentKey, ...rest] : rest;
         this.shufflePosition = currentKey ? 0 : -1;
+    }
+
+    /**
+     * 把新歌随机插进随机序列里还没播的部分：新歌之间先打乱，再与原有的后续序列随机交织，
+     * 原有后续歌曲的相对顺序不变。O(n + m)。
+     */
+    private mergeIntoUpcomingShuffle(newKeys: string[]): void {
+        const fresh = [...newKeys];
+        for (let i = fresh.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+        }
+        const played = this.shuffleKeys.slice(0, this.shufflePosition + 1);
+        const upcoming = this.shuffleKeys.slice(this.shufflePosition + 1);
+        const merged: string[] = [];
+        let i = 0;
+        let j = 0;
+        while (i < upcoming.length || j < fresh.length) {
+            // 按剩余数量加权取一边，所有交织方式等概率
+            const restUpcoming = upcoming.length - i;
+            const pickUpcoming = Math.random() * (restUpcoming + fresh.length - j) < restUpcoming;
+            merged.push(pickUpcoming ? upcoming[i++] : fresh[j++]);
+        }
+        this.shuffleKeys = [...played, ...merged];
     }
 
     /**

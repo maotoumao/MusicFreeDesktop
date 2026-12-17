@@ -136,7 +136,10 @@
         "play_or_pause": "播放/暂停",
         "repeat_mode": "循环模式",
         "collapse_player_detail": "收起播放详情",
-        "play_all": "播放全部"
+        "play_all": "播放全部",
+        "add_to_queue": "添加到播放列表",
+        "added_to_queue": "已添加 {{count}} 首到播放列表",
+        "all_in_queue": "歌曲都已在播放列表中"
     },
     "lyric": {
         "search": "搜索歌词",

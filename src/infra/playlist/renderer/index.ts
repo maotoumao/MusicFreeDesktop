@@ -559,6 +559,13 @@ class PlaylistRenderer {
         return store.get(musicListAtom);
     }
 
+    /** 读取任一歌单的全部歌曲，不切换当前歌单（排在已入队的写入之后，读到的已包含这些写入） */
+    async getPlaylistMusicList(playlistId: string): Promise<IMusicItemSlim[]> {
+        const outcome = await this.readInQueue(playlistId, () => true);
+        if ('error' in outcome) throw outcome.error;
+        return ('detail' in outcome && outcome.detail?.musicList) || [];
+    }
+
     // ─── Favorite（同步 O(1)） ───
 
     isFavoriteMusic(item: { platform: string; id: string }): boolean {

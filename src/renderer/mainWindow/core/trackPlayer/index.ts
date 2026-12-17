@@ -437,8 +437,8 @@ class TrackPlayer {
 
     resume(): void {
         if (!this.audioController.hasSource) {
-            // 无音源（如恢复失败），尝试重新加载当前曲目
-            const idx = this.playQueue.getCurrentIndex();
+            // 无音源（如恢复失败），尝试重新加载当前曲目；没有当前歌（空队列加入歌曲后）从第一首开始
+            const idx = Math.max(this.playQueue.getCurrentIndex(), 0);
             if (idx >= 0) {
                 this.playIndex(idx, { restartOnSameMedia: true }).catch(() => {});
             }

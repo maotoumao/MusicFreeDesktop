@@ -136,7 +136,10 @@
         "play_or_pause": "Play/Pause",
         "repeat_mode": "Repeat Mode",
         "collapse_player_detail": "Collapse player details",
-        "play_all": "Play All"
+        "play_all": "Play All",
+        "add_to_queue": "Add to Queue",
+        "added_to_queue": "Added {{count}} song(s) to the queue",
+        "all_in_queue": "All songs are already in the queue"
     },
     "lyric": {
         "search": "Search Lyrics",
