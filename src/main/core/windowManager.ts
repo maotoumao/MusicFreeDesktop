@@ -23,6 +23,7 @@ import windowDrag from '@infra/windowDrag/main';
 import debounce from '@common/debounce';
 import throttle from '@common/throttle';
 import type { IWindowManager, IWindowEvents, WindowType } from '@appTypes/main/windowManager';
+import * as windowChrome from './windowChrome';
 
 // ─── Forge Webpack 魔法常量 ───
 
@@ -199,7 +200,7 @@ class WindowManager implements IWindowManager {
         if (windowType === 'main' && process.platform === 'win32' && win.isMinimized()) {
             win.setSkipTaskbar(true);
         } else {
-            win.hide();
+            windowChrome.hideExitingFullScreen(win);
         }
     }
 
@@ -388,8 +389,7 @@ class WindowManager implements IWindowManager {
                 webSecurity: false,
                 sandbox: false,
             },
-            frame: false,
-            roundedCorners: FRAMELESS_ROUNDED_CORNERS,
+            ...windowChrome.getMainWindowChromeOptions(),
             icon: nativeImage.createFromPath(getLogoPath()),
         });
 
@@ -443,6 +443,7 @@ class WindowManager implements IWindowManager {
 
         // 关闭行为: 最小化到托盘（真正退出时不拦截）
         mainWindow.on('close', (e) => {
+            if (windowChrome.handleMainWindowClose(e, mainWindow, this._isQuitting)) return;
             if (
                 !this._isQuitting &&
                 appConfig.getConfigByKey('normal.closeBehavior') === 'minimize'

@@ -23,6 +23,7 @@ import { usePlaylistList, useStarredPlaylists } from '@infra/playlist/renderer';
 import { setPlaylistOrder, setStarredOrder } from '@infra/playlist/renderer/playlistOrder';
 import { DEFAULT_FAVORITE_PLAYLIST_ID } from '@infra/playlist/common/constant';
 import { compositeKey } from '@common/mediaKey';
+import { cn } from '@common/cn';
 import systemUtil from '@infra/systemUtil/renderer';
 import { showModal } from '../../ui/Modal/modalManager';
 import { showToast } from '../../ui/Toast';
@@ -39,6 +40,9 @@ const FOOTER_TOOLS: { key: RoutePath; icon: LucideIcon; titleKey: string }[] = [
     { key: RoutePaths.Theme, icon: Palette, titleKey: 'theme.title' },
     { key: RoutePaths.Setting, icon: Settings, titleKey: 'settings.title' },
 ];
+
+/** macOS 左上角是原生红绿灯，Logo 右移让位 */
+const IS_MAC = window.globalContext.platform === 'darwin';
 
 export default function Sidebar() {
     const { t } = useTranslation();
@@ -86,7 +90,7 @@ export default function Sidebar() {
     return (
         <aside className="l-sidebar">
             {/* ── Logo ── */}
-            <div className="l-sidebar__logo">
+            <div className={cn('l-sidebar__logo', IS_MAC && 'l-sidebar__logo--mac')}>
                 <svg
                     className="l-sidebar__logo-svg"
                     viewBox="0 0 86.4706 12.0059"

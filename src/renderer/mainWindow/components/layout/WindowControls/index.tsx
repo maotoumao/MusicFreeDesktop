@@ -14,6 +14,7 @@ interface WindowControlsProps {
  * WindowControls — 无边框主窗口的最小化 / 最大化 / 关闭按钮
  *
  * 顶栏与全屏播放页共用；关闭按钮按「关闭按钮行为」设置退出或收起到托盘。
+ * 只在 Windows 上显示：macOS 用原生红绿灯，Linux 用系统绘制的按钮（见 main/core/windowChrome.ts）。
  */
 export function WindowControls({ className }: WindowControlsProps) {
     const { t } = useTranslation();
@@ -33,6 +34,8 @@ export function WindowControls({ className }: WindowControlsProps) {
             systemUtil.minimizeWindow(true);
         }
     }, []);
+
+    if (window.globalContext.platform !== 'win32') return null;
 
     return (
         <div className={cn('l-window-controls', className)}>
