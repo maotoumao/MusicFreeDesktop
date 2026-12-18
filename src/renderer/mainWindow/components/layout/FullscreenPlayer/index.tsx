@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, MoreHorizontal, Languages, TextCursorInput } from 'lucide-react';
 import { DesktopLyric, Romanization } from '@renderer/common/icons';
-import { useAtomValue } from 'jotai/react';
+import { useAtomValue, useStore } from 'jotai/react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@common/cn';
 import { transition as motionTransition } from '@common/motionTokens';
@@ -19,9 +19,15 @@ import { fullscreenPlayerOpenAtom, closeFullscreenPlayer } from './fullscreenPla
 import LyricPanel from './LyricPanel';
 import LyricSettingsPopover from './LyricSettingsPopover';
 import PlaybackControls from './PlaybackControls';
+import PanelTabs, { PANEL_IDS, type PanelTab } from './PanelTabs';
+import CommentPanel from './CommentPanel';
+import { useCommentPluginHash } from './useMusicComments';
+import { modalStackAtom } from '../../ui/Modal/modalManager';
+import { contextMenuAtom } from '../../ui/ContextMenu/contextMenuManager';
 import { WindowControls } from '../WindowControls';
 import './index.scss';
 import './lyricKaraoke.scss';
+import './panelLayout.scss';
 
 // ─── 动画配置 ───
 
@@ -65,24 +71,51 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
     );
     const [isSelectable, setIsSelectable] = useState(false);
 
-    // Escape 关闭
+    // 右栏标签：每次打开都先显示歌词；评论标签首次打开后保持挂载，切回来时保留已加载的内容
+    const [tab, setTab] = useState<PanelTab>('lyric');
+    const [commentsMounted, setCommentsMounted] = useState(false);
+    const commentPluginHash = useCommentPluginHash(currentMusic?.platform);
+    const commentsAvailable = !!currentMusic && !!commentPluginHash;
+    const activeTab: PanelTab = commentsAvailable ? tab : 'lyric';
+
+    // 换到不支持评论的歌（或插件被停用、更新后失去能力）时退回歌词，之后不自动跳回评论
+    useEffect(() => {
+        if (!commentsAvailable) setTab('lyric');
+    }, [commentsAvailable]);
+
+    const handleTabChange = useCallback((next: PanelTab) => {
+        setTab(next);
+        setSettingsOpen(false);
+        if (next === 'comment') setCommentsMounted(true);
+    }, []);
+
+    // Escape 一次只关一层：上面还有弹窗、右键菜单时交给它们；歌词设置开着时先关设置。
+    // 捕获阶段监听，才能在右键菜单（document 上监听）关掉自己之前看到它还开着
+    const settingsOpenRef = useRef(settingsOpen);
+    settingsOpenRef.current = settingsOpen;
+    const store = useStore();
     useEffect(() => {
         if (!open) return;
         const handler = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                e.stopPropagation();
-                closeFullscreenPlayer();
+            if (e.key !== 'Escape') return;
+            if (store.get(modalStackAtom).length || store.get(contextMenuAtom)) return;
+            if (settingsOpenRef.current) {
+                setSettingsOpen(false);
+                return;
             }
+            closeFullscreenPlayer();
         };
-        window.addEventListener('keydown', handler);
-        return () => window.removeEventListener('keydown', handler);
-    }, [open]);
+        window.addEventListener('keydown', handler, true);
+        return () => window.removeEventListener('keydown', handler, true);
+    }, [open, store]);
 
-    // 关闭时收起设置面板
+    // 关闭时收起设置面板，标签回到歌词
     useEffect(() => {
         if (!open) {
             setSettingsOpen(false);
             setIsSelectable(false);
+            setTab('lyric');
+            setCommentsMounted(false);
         }
     }, [open]);
 
@@ -224,17 +257,44 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                                 </p>
                             </div>
 
-                            {/* 歌词面板 */}
-                            <div className="l-fullscreen-player__lyric-container">
-                                <LyricPanel
-                                    fontScale={fontScale}
-                                    showTranslation={showTranslation}
-                                    showRomanization={showRomanization}
-                                    isSelectable={isSelectable}
-                                />
+                            <PanelTabs
+                                active={activeTab}
+                                commentsAvailable={commentsAvailable}
+                                onChange={handleTabChange}
+                            />
 
-                                {/* 右下角工具栏：选择 / 翻译 / 音译 / 桌面歌词 / 设置 */}
-                                <div className="l-fullscreen-player__settings-anchor">
+                            {/* 歌词 / 评论 */}
+                            <div className="l-fullscreen-player__lyric-container">
+                                {activeTab === 'lyric' && (
+                                    <div
+                                        id={PANEL_IDS.lyric.panel}
+                                        role="tabpanel"
+                                        aria-labelledby={PANEL_IDS.lyric.tab}
+                                        className="l-fullscreen-player__tabpanel"
+                                    >
+                                        <LyricPanel
+                                            fontScale={fontScale}
+                                            showTranslation={showTranslation}
+                                            showRomanization={showRomanization}
+                                            isSelectable={isSelectable}
+                                        />
+                                    </div>
+                                )}
+                                {commentsMounted && currentMusic && commentPluginHash && (
+                                    <CommentPanel
+                                        music={currentMusic}
+                                        pluginHash={commentPluginHash}
+                                        active={activeTab === 'comment'}
+                                        panelId={PANEL_IDS.comment.panel}
+                                        tabId={PANEL_IDS.comment.tab}
+                                    />
+                                )}
+
+                                {/* 右下角工具栏：选择 / 翻译 / 音译 / 桌面歌词 / 设置（只属于歌词） */}
+                                <div
+                                    className="l-fullscreen-player__settings-anchor"
+                                    hidden={activeTab !== 'lyric'}
+                                >
                                     <button
                                         className={cn(
                                             'l-fullscreen-player__tool-btn',

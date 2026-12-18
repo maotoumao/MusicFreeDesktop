@@ -43,7 +43,8 @@
     "status": {
         "load_error": "加载失败",
         "empty": "暂无内容",
-        "hint_empty": "什么都没有呀~~~"
+        "hint_empty": "什么都没有呀~~~",
+        "continue_loading": "继续加载"
     },
     "app": {
         "nav_back": "后退",
@@ -737,5 +738,18 @@
         "knob_width": "宽度",
         "knob_space": "空间感",
         "knob_echo": "回声"
+    },
+    "comment": {
+        "title": "评论",
+        "unsupported": "这首歌的来源不支持查看评论",
+        "empty": "暂无评论",
+        "load_error": "评论加载失败",
+        "load_timeout": "评论加载超时",
+        "no_more": "没有更多评论了",
+        "show_more_replies": "展开其余 {{count}} 条回复",
+        "copy_selection": "复制选中内容",
+        "copy_entire": "复制整条评论",
+        "list_label": "评论列表",
+        "like_count": "{{count}} 赞"
     }
 }

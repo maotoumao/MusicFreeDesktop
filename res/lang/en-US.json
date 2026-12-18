@@ -43,7 +43,8 @@
     "status": {
         "load_error": "Failed to load",
         "empty": "No content",
-        "hint_empty": "Nothing here~~~"
+        "hint_empty": "Nothing here~~~",
+        "continue_loading": "Load More"
     },
     "app": {
         "nav_back": "Back",
@@ -737,5 +738,20 @@
         "knob_width": "Width",
         "knob_space": "Space",
         "knob_echo": "Echo"
+    },
+    "comment": {
+        "title": "Comments",
+        "unsupported": "This song’s source doesn’t support comments",
+        "empty": "No comments yet",
+        "load_error": "Failed to load comments",
+        "load_timeout": "Loading comments timed out",
+        "no_more": "No more comments",
+        "show_more_replies_one": "Show {{count}} More Reply",
+        "show_more_replies_other": "Show {{count}} More Replies",
+        "copy_selection": "Copy Selection",
+        "copy_entire": "Copy Entire Comment",
+        "list_label": "Comment list",
+        "like_count_one": "{{count}} like",
+        "like_count_other": "{{count}} likes"
     }
 }

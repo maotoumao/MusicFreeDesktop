@@ -16,6 +16,7 @@ import {
     normalizeMediaSource,
     pickHeaders,
 } from './mediaSource';
+import { normalizeCommentPage } from './normalizeComments';
 import { normalizeLyricSource } from './normalizeLyricLines';
 
 /** 盖 platform、剥内部字段（见 common 的 resetMediaItem），并规整内嵌音源 source[q] */
@@ -358,10 +359,7 @@ export const methodNormalizers: Partial<
         beforeCall(args) {
             return [cleanMediaInput(args[0]), args[1]];
         },
-        afterCall(result) {
-            if (!result) return { isEnd: true, data: [] };
-            return result;
-        },
+        afterCall: normalizeCommentPage,
         defaultResult: () => ({ isEnd: true, data: [] }),
     },
 };

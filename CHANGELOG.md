@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 支持在歌曲右键菜单里复制歌名（[#487](https://github.com/maotoumao/MusicFreeDesktop/issues/487)）
 - 支持把歌单、专辑或榜单里的歌曲添加到播放列表（[#486](https://github.com/maotoumao/MusicFreeDesktop/issues/486)）
 - 支持拖动调整侧栏歌单的顺序（[#490](https://github.com/maotoumao/MusicFreeDesktop/issues/490)）
+- 支持在播放详情页查看歌曲评论（需要插件支持）（[#505](https://github.com/maotoumao/MusicFreeDesktop/discussions/505)）
 
 ### 变更
 
@@ -65,6 +66,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Song titles can be copied from the song's right-click menu ([#487](https://github.com/maotoumao/MusicFreeDesktop/issues/487)).
 - Songs from playlists, albums, and charts can be added to the play queue ([#486](https://github.com/maotoumao/MusicFreeDesktop/issues/486)).
 - Sidebar playlists can be reordered by dragging ([#490](https://github.com/maotoumao/MusicFreeDesktop/issues/490)).
+- Song comments in the player details page (requires plugin support) ([#505](https://github.com/maotoumao/MusicFreeDesktop/discussions/505)).
 
 ### Changed
 

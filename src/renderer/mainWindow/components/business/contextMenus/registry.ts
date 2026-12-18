@@ -18,6 +18,7 @@
  * function SongMenu(ctx: { musicItem: MusicItem }): ContextMenuEntry[] { ... }
  * ```
  */
+import { CommentMenu } from './CommentMenu';
 import { ExampleMenu } from './ExampleMenu';
 import { MusicItemMenu } from './MusicItemMenu';
 import { StarredPlaylistMenu } from './StarredPlaylistMenu';
@@ -32,4 +33,5 @@ export const contextMenuRegistry = {
     LocalPlaylistMenu: LocalPlaylistMenu,
     LocalThemeMenu,
     RemoteThemeMenu,
+    CommentMenu,
 } as const;

@@ -43,7 +43,8 @@
     "status": {
         "load_error": "載入失敗",
         "empty": "暫無內容",
-        "hint_empty": "這裡什麼都沒有~~~"
+        "hint_empty": "這裡什麼都沒有~~~",
+        "continue_loading": "繼續載入"
     },
     "app": {
         "nav_back": "後退",
@@ -737,5 +738,18 @@
         "knob_width": "寬度",
         "knob_space": "空間感",
         "knob_echo": "回聲"
+    },
+    "comment": {
+        "title": "評論",
+        "unsupported": "這首歌的來源不支援查看評論",
+        "empty": "暫無評論",
+        "load_error": "評論載入失敗",
+        "load_timeout": "評論載入逾時",
+        "no_more": "沒有更多評論了",
+        "show_more_replies": "展開其餘 {{count}} 則回覆",
+        "copy_selection": "複製選取的內容",
+        "copy_entire": "複製整則評論",
+        "list_label": "評論清單",
+        "like_count": "{{count}} 個讚"
     }
 }
