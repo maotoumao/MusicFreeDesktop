@@ -1,0 +1,141 @@
+// ============================================================================
+// FullscreenPlayer — 内容区尺寸、右栏标签与本页局部颜色 token
+// ============================================================================
+//
+// - 大窗口沿用原来的比例布局，封面、右栏各有上限，多出的宽度均分到两侧：
+//   封面不至于压过文字，评论每行不至于过长
+// - 窗口大于 1440×900 时，评论字号、头像、歌名和标签随窗口略微放大：
+//   基准增量 --fullscreen-player-step 为 0～2px，各处按倍数取用（字号 ×1，歌名和条目间距 ×2，头像 ×4）
+// - 本文件在 index.scss 之后引入，__body、__artwork-wrapper、__right、__song-title 的同名规则在这里覆盖或补充
+// - 窗口较矮时压缩标题区，把高度留给歌词 / 评论，歌词字号不变
+// - 右栏「歌词 | 评论」标签栏固定 44 高，切换标签时下面的内容不上下跳
+
+.l-fullscreen-player {
+    // 局部颜色 token：全屏页恒为深色；index.scss 开头覆盖的半透明文字色最亮只到 60% 白（muted），
+    // 这几处需要介于 muted 与 primary 之间的层次
+    // 未选中标签：浅色封面背景下仍可读；用半透明白而不是不透明的 secondary 灰，能透出模糊封面的色调
+    --fullscreen-player-tab-color: rgba(255, 255, 255, 0.65);
+    --fullscreen-player-comment-name-color: rgba(255, 255, 255, 0.8); // 评论昵称
+    --fullscreen-player-comment-text-color: rgba(255, 255, 255, 0.92); // 评论正文：长读不刺眼
+
+    // 宽高都超过 1440×900 后按较紧的一边线性增长：宽 2400 或高 1260 时到顶 2px
+    --fullscreen-player-step: clamp(
+        0px,
+        min(calc((100vw - 1440px) / 480), calc((100vh - 900px) / 180)),
+        2px
+    );
+
+    &__body {
+        column-gap: min(8%, 176px); // 176 = 封面、右栏都到顶时的栏间距
+        // 窗口高度低于约 1272 时取 992，对常见窗口不起作用；更高的窗口按 78% 高度、最多 1200，
+        // 上下留出余量，不让歌词区拉得过长
+        max-height: clamp(992px, 78vh, 1200px);
+        margin-block: auto;
+    }
+
+    &__artwork-wrapper {
+        // 720 = 封面上限；58vh 让宽而矮的窗口里封面不顶满高度
+        max-width: min(58vh, 720px);
+    }
+
+    &__right {
+        max-width: 864px; // 歌名、标签、歌词和评论共用的右栏上限，评论每行约 50 字
+    }
+
+    &__song-title {
+        font-size: calc(var(--text-display-lg-size) + 2 * var(--fullscreen-player-step));
+    }
+
+    // ── 标签栏 ──
+
+    &__tabs {
+        flex-shrink: 0;
+        display: flex;
+        align-items: stretch;
+        gap: var(--space-4);
+        height: 44px;
+        margin-bottom: var(--space-2);
+        border-bottom: 1px solid var(--color-border-default);
+    }
+
+    &__tab {
+        position: relative;
+        min-width: 46px; // 单字标签（如英文以外的短词）也保证足够的点击宽度
+        padding: 0 var(--space-2);
+        border: none;
+        background: none;
+        font-size: calc(var(--text-body-size) + var(--fullscreen-player-step));
+        color: var(--fullscreen-player-tab-color);
+        cursor: pointer;
+        border-radius: var(--radius-control);
+        transition: color var(--duration-fast) var(--ease-standard);
+
+        &:hover:not(.is-active):not(.is-disabled) {
+            color: var(--color-text-primary);
+        }
+
+        &.is-active {
+            color: var(--color-text-primary);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        // 选中下划线：压在标签栏底边上
+        &.is-active::after {
+            content: '';
+            position: absolute;
+            left: var(--space-2);
+            right: var(--space-2);
+            bottom: -1px;
+            height: 2px;
+            border-radius: var(--radius-pill);
+            background-color: var(--color-fill-brand);
+        }
+
+        &.is-disabled {
+            color: var(--color-text-disabled);
+            cursor: not-allowed;
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: var(--focus-ring);
+        }
+    }
+
+    &__tabpanel {
+        height: 100%;
+    }
+
+    &__settings-anchor[hidden] {
+        display: none;
+    }
+
+    // ── 矮窗口：压缩标题区 ──
+
+    @media (max-height: 800px) {
+        &__song-info {
+            margin-bottom: var(--space-5);
+        }
+
+        &__song-title {
+            font-size: var(--text-display-size);
+            -webkit-line-clamp: 2;
+        }
+    }
+
+    @media (max-height: 680px) {
+        &__song-info {
+            margin-bottom: var(--space-3);
+        }
+
+        &__song-title {
+            font-size: var(--text-title-size);
+            margin-bottom: var(--space-1);
+        }
+
+        &__song-artist {
+            font-size: var(--text-body-size);
+            -webkit-line-clamp: 1;
+        }
+    }
+}

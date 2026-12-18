@@ -1,0 +1,204 @@
+// ============================================================================
+// FullscreenPlayer — 评论标签的样式
+// ============================================================================
+//
+// 评论区有自己的滚动条，不做歌词那样的上下渐隐。
+// 全局默认 user-select: none，评论正文单独放开，方便选中复制。
+
+.l-fullscreen-player {
+    &__comments {
+        height: 100%;
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    &__comment-scroll {
+        height: 100%;
+        overflow-y: auto;
+        padding-right: var(--space-3);
+        // 预留滚动条位置，加载更多时内容不左右跳
+        scrollbar-gutter: stable;
+    }
+
+    &__comment-center {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    // ── 单条评论 ──
+
+    &__comment {
+        display: flex;
+        gap: var(--space-3);
+        padding: calc(var(--space-4) + 2 * var(--fullscreen-player-step)) 0; // 增量与倍数见 panelLayout.scss 文件头
+        border-bottom: 1px solid var(--color-border-default);
+    }
+
+    &__comment-avatar {
+        flex-shrink: 0;
+        width: calc(var(--size-control-sm) + 4 * var(--fullscreen-player-step));
+        height: calc(var(--size-control-sm) + 4 * var(--fullscreen-player-step));
+        border-radius: var(--radius-pill);
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--color-fill-neutral);
+        color: var(--color-text-secondary);
+        font-size: var(--text-label-size);
+    }
+
+    &__comment-avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    &__comment-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    &__comment-meta {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-2);
+        min-width: 0;
+        font-size: calc(var(--text-caption-size) + var(--fullscreen-player-step));
+        line-height: var(--text-caption-leading);
+    }
+
+    &__comment-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--fullscreen-player-comment-name-color); // 局部 token 见 panelLayout.scss
+    }
+
+    &__comment-time {
+        flex-shrink: 0;
+        color: var(--color-text-muted);
+    }
+
+    &__comment-like {
+        flex-shrink: 0;
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        color: var(--color-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__comment-text {
+        margin-top: var(--space-1);
+        font-size: calc(var(--text-body-size) + var(--fullscreen-player-step));
+        line-height: var(--text-body-leading);
+        color: var(--fullscreen-player-comment-text-color);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        user-select: text;
+        cursor: text;
+
+        &.is-clamped {
+            display: -webkit-box;
+            -webkit-line-clamp: 6;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        &::selection {
+            background-color: var(--color-fill-brand);
+            color: var(--color-text-on-brand);
+        }
+    }
+
+    &__comment-link {
+        margin-top: var(--space-1);
+        padding: 0;
+        border: none;
+        background: none;
+        font-size: calc(var(--text-caption-size) + var(--fullscreen-player-step));
+        color: var(--color-text-brand);
+        cursor: pointer;
+        border-radius: var(--radius-control);
+
+        &:hover {
+            opacity: var(--opacity-hover-emphasis);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: var(--focus-ring);
+        }
+    }
+
+    // ── 回复（只平铺一层） ──
+
+    &__comment-replies {
+        margin-top: var(--space-3);
+        padding-left: var(--space-3);
+        border-left: 2px solid var(--color-border-default);
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-2);
+    }
+
+    &__comment-reply {
+        align-self: stretch;
+
+        .l-fullscreen-player__comment-text {
+            font-size: calc(var(--text-label-size) + var(--fullscreen-player-step));
+        }
+    }
+
+    // ── 底部：加载中 / 失败 / 继续加载 / 到底 ──
+
+    &__comment-footer {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-3);
+        padding: var(--space-6) 0;
+        font-size: var(--text-label-size);
+        color: var(--color-text-muted);
+    }
+
+    &__comment-spinner {
+        animation: l-fullscreen-player-spin 1s linear infinite;
+    }
+
+    &__comment-chip {
+        display: inline-flex;
+        align-items: center;
+        height: var(--size-control-sm);
+        padding: 0 var(--space-4);
+        border: none;
+        border-radius: var(--radius-pill);
+        background-color: var(--color-fill-neutral);
+        color: var(--color-text-primary);
+        font-size: var(--text-label-size);
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--color-fill-neutral-hover);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: var(--focus-ring);
+        }
+    }
+}
+
+@keyframes l-fullscreen-player-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
