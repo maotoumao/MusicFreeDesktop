@@ -68,6 +68,21 @@
         align-items: center;
         padding: var(--space-6) var(--space-10);
         -webkit-app-region: drag;
+
+        // macOS / Linux：收起按钮中心与窗口按钮同在 y=32（顶部 64px 区域的中线），
+        // 上下内边距 12 + 36，Header 总高仍是 88，下面的封面和歌词不动
+
+        // macOS：左上是红绿灯，收起按钮放右上
+        &--mac {
+            justify-content: flex-end;
+            padding: var(--space-3) var(--space-10) 36px;
+        }
+
+        // Linux：系统按钮（WCO）在左侧时，收起按钮让到按钮右边 20px
+        &--linux {
+            padding: var(--space-3) var(--space-10) 36px
+                max(var(--space-10), calc(env(titlebar-area-x, 0px) + var(--space-5)));
+        }
     }
 
     &__close-btn {

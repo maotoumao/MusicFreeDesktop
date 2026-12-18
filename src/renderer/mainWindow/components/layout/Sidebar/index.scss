@@ -26,10 +26,19 @@
     &__logo {
         display: flex;
         align-items: center;
-        padding: 0 var(--space-4) 0 var(--space-3);
+        // Linux 系统按钮（WCO）在左侧时，Logo 让到按钮右边 20px（减去侧栏自身 16px 内边距）；
+        // 其他平台没有 titlebar-area，取默认值
+        padding: 0 var(--space-4) 0
+            max(var(--space-3), calc(env(titlebar-area-x, 0px) + var(--space-1)));
         margin-bottom: var(--space-8);
         -webkit-app-region: drag;
         cursor: pointer;
+
+        // macOS：红绿灯占 x=20～80（14px 按钮 × 3，间距 9px，原生尺寸），Logo 从 x=108 开始，
+        // 与红绿灯隔 28px（= 侧栏内容的左边距）。用 padding 而不是 margin，让出的空白仍可拖动窗口
+        &--mac {
+            padding-left: 92px;
+        }
     }
 
     &__logo-svg {

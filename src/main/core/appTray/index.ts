@@ -397,11 +397,8 @@ class AppTray {
         const focused = BrowserWindow.getFocusedWindow();
         if (!focused) return;
         if (focused === this.windowManager.__getWindowUnsafe('main')) {
-            if (appConfig.getConfigByKey('normal.closeBehavior') === 'exit_app') {
-                app.quit();
-            } else {
-                this.windowManager.hideWindow('main');
-            }
+            // 与点红灯同一条路径：close 事件里只隐藏（原生全屏下先退出全屏）
+            focused.close();
         } else if (focused === this.windowManager.__getWindowUnsafe('minimode')) {
             this.windowManager.exitMinimode();
         } else if (focused === this.windowManager.__getWindowUnsafe('lyric')) {

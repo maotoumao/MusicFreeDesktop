@@ -73,20 +73,26 @@ export function GeneralSection() {
                 description={t('settings.general.check_update_desc')}
                 control={<Toggle checked={checkUpdate ?? true} onChange={setCheckUpdate} />}
             />
-            <SettingRow
-                label={t('settings.general.close_behavior_label')}
-                description={t('settings.general.close_behavior_desc')}
-                control={
-                    <Select
-                        value={closeBehavior ?? 'minimize'}
-                        onChange={setCloseBehavior}
-                        options={[
-                            { value: 'exit_app', label: t('settings.general.exit_app') },
-                            { value: 'minimize', label: t('settings.general.minimize_to_tray') },
-                        ]}
-                    />
-                }
-            />
+            {/* macOS 关窗按系统习惯只隐藏，不提供此项（见 main/core/windowChrome.ts） */}
+            {window.globalContext.platform !== 'darwin' && (
+                <SettingRow
+                    label={t('settings.general.close_behavior_label')}
+                    description={t('settings.general.close_behavior_desc')}
+                    control={
+                        <Select
+                            value={closeBehavior ?? 'minimize'}
+                            onChange={setCloseBehavior}
+                            options={[
+                                { value: 'exit_app', label: t('settings.general.exit_app') },
+                                {
+                                    value: 'minimize',
+                                    label: t('settings.general.minimize_to_tray'),
+                                },
+                            ]}
+                        />
+                    }
+                />
+            )}
             {supportsLaunchAtLogin && (
                 <SettingRow
                     label={t('settings.general.launch_at_login_label')}

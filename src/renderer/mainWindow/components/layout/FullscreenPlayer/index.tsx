@@ -30,6 +30,19 @@ const overlayVariants = {
     visible: { y: 0, opacity: 1 },
 };
 
+// ─── 平台差异：Header 与窗口按钮对齐（见 main/core/windowChrome.ts） ───
+
+const PLATFORM = window.globalContext.platform;
+/** macOS 收起按钮放右上（左上是红绿灯）；Linux 与系统按钮同一水平线；Windows 不变 */
+const HEADER_PLATFORM_CLASS =
+    PLATFORM === 'darwin'
+        ? 'l-fullscreen-player__header--mac'
+        : PLATFORM === 'linux'
+          ? 'l-fullscreen-player__header--linux'
+          : undefined;
+/** 非 Windows 的收起图标缩小一档，与原生窗口按钮的分量相称 */
+const COLLAPSE_ICON_SIZE = PLATFORM === 'win32' ? 32 : 28;
+
 /**
  * FullscreenPlayer — 布局组件
  *
@@ -151,7 +164,7 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                     </div>
 
                     {/* ── Header ── */}
-                    <div className="l-fullscreen-player__header">
+                    <div className={cn('l-fullscreen-player__header', HEADER_PLATFORM_CLASS)}>
                         <button
                             type="button"
                             className="l-fullscreen-player__close-btn"
@@ -159,7 +172,7 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                             title={t('common.collapse')}
                             aria-label={t('playback.collapse_player_detail')}
                         >
-                            <ChevronDown size={32} />
+                            <ChevronDown size={COLLAPSE_ICON_SIZE} />
                         </button>
                         <WindowControls />
                     </div>
