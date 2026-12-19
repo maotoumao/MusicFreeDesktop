@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 下载管理的已下载列表支持多选，可以批量删除下载记录和本地文件（[#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)）
 - 支持关闭桌面歌词的描边（[#757](https://github.com/maotoumao/MusicFree/issues/757)）
-- 新增自研 DSP 音效引擎，从播放设置或播放栏进入
+- 新增自研 DSP 音效引擎，从播放设置、播放栏或播放详情页进入
 - 支持 10 段均衡器（12 种预设）和 11 种可调的内置音效
 - 支持导入、导出音效包，可从文件、链接或拖入窗口导入，也支持 APO 参数
 - 支持在 Windows 和 macOS 上双击直接打开音效包
@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - macOS 主窗口改用左上角的系统红绿灯按钮，绿灯可进入全屏
 - macOS 上关闭主窗口只会将其隐藏，不再提供「关闭按钮行为」设置
 - Linux 上窗口按钮的数量和左右位置跟随桌面环境设置
+- 播放详情页的按钮集中到了底部，顺序和主窗口的播放栏一致
+- 优化了设置页布局，大窗口下文字和开关离得更近，说明文字也能换行了
 
 ### 修复
 
@@ -58,7 +60,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - The downloaded list in Downloads supports multi-select, to remove records or local files in bulk ([#473](https://github.com/maotoumao/MusicFreeDesktop/issues/473)).
 - Desktop lyrics stroke can now be turned off ([#757](https://github.com/maotoumao/MusicFree/issues/757)).
-- In-house DSP sound effect engine, from Playback settings or the player bar.
+- In-house DSP sound effect engine, from Playback settings, the player bar or the player details page.
 - 10-band EQ with 12 presets, plus 11 adjustable built-in effects.
 - Export effect packs, import them via file, link or drag and drop, and import Equalizer APO files.
 - Double-click effect packs to open them in MusicFree on Windows and macOS.
@@ -76,6 +78,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - The main window now uses macOS traffic light buttons, including the green full-screen button.
 - On macOS, closing the main window now always hides it. The close button setting is gone.
 - On Linux, the number and position of window buttons now follow your desktop settings.
+- Controls on the player details page now sit at the bottom in the same order as on the player bar.
+- Settings labels and switches sit closer together in wide windows, and descriptions can wrap.
 
 ### Fixed
 

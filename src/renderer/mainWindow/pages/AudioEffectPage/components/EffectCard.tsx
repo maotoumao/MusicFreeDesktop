@@ -11,7 +11,7 @@ import { Chip } from '@renderer/mainWindow/components/ui/Chip';
 import { ProgressBar } from '@renderer/mainWindow/components/ui/ProgressBar';
 import { useExportEffectPack } from '../hooks/useExportEffectPack';
 import { effectIconOf } from '../lib/effectIcon';
-import { knobLabel, presetLabel } from '../lib/presetLabel';
+import { knobLabel, presetLabel } from '@renderer/mainWindow/core/audioEffect/presetLabel';
 import { SectionCard } from './SectionCard';
 
 interface EffectCardProps {

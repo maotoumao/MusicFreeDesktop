@@ -4,7 +4,7 @@ import audioEffect from '@renderer/mainWindow/core/audioEffect';
 import { useEqPresets, useEqualizer } from '@renderer/mainWindow/core/audioEffect/hooks';
 import { Button } from '@renderer/mainWindow/components/ui/Button';
 import { useExportEffectPack } from '../hooks/useExportEffectPack';
-import { presetLabel } from '../lib/presetLabel';
+import { presetLabel } from '@renderer/mainWindow/core/audioEffect/presetLabel';
 
 interface EqExportButtonProps {
     /** 引擎不可用：不可操作 */

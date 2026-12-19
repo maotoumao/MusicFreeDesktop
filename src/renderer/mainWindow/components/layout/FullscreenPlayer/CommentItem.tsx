@@ -64,11 +64,17 @@ function openMenu(e: React.MouseEvent<HTMLElement>, text: string) {
     );
 }
 
-/** 头像：没有地址或加载失败时显示昵称首字 */
-function CommentAvatar({ src, name }: { src?: string; name: string }) {
+/** 头像：没有地址或加载失败时显示昵称首字；small 用在回复里 */
+function CommentAvatar({ src, name, small }: { src?: string; name: string; small?: boolean }) {
     const [failed, setFailed] = useState(false);
     return (
-        <div className="l-fullscreen-player__comment-avatar" aria-hidden="true">
+        <div
+            className={cn(
+                'l-fullscreen-player__comment-avatar',
+                small && 'l-fullscreen-player__comment-avatar--sm',
+            )}
+            aria-hidden="true"
+        >
             {src && !failed ? (
                 <img
                     className="l-fullscreen-player__comment-avatar-img"
@@ -158,8 +164,11 @@ function CommentReply({ reply }: { reply: IComment.IComment }) {
             className="l-fullscreen-player__comment-reply"
             onContextMenu={(e) => openMenu(e, reply.comment)}
         >
-            <CommentMeta comment={reply} />
-            <CommentText text={reply.comment} />
+            <CommentAvatar src={reply.avatar} name={reply.nickName} small />
+            <div className="l-fullscreen-player__comment-main">
+                <CommentMeta comment={reply} />
+                <CommentText text={reply.comment} />
+            </div>
         </div>
     );
 }

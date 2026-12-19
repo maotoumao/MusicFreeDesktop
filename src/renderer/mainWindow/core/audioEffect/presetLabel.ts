@@ -3,7 +3,7 @@
  * 换成 audio_effect.* 下的 snake_case key 查文案，查不到就原样显示；音效包里的是原文，直接显示。
  */
 import type { TFunction } from 'i18next';
-import type { IAudioEffectPreset } from '@renderer/mainWindow/core/audioEffect/hooks';
+import type { IAudioEffectPreset } from './store';
 
 function toSnakeCase(key: string): string {
     return key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);

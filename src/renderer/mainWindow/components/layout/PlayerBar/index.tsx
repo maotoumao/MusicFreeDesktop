@@ -2,17 +2,8 @@
 // PlayerBar — 底部播放栏
 // ============================================================================
 
-import {
-    SkipBack,
-    SkipForward,
-    Play,
-    Pause,
-    ListMusic,
-    Maximize2,
-    SlidersVertical,
-} from 'lucide-react';
+import { SkipBack, SkipForward, Play, Pause, ListMusic, Maximize2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 import { DesktopLyric } from '@renderer/common/icons';
 import { cn } from '@common/cn';
 import { PlayerState } from '@common/constant';
@@ -27,8 +18,6 @@ import {
     useRepeatMode,
 } from '@renderer/mainWindow/core/trackPlayer/hooks';
 import { REPEAT_MODE_MAP } from '@renderer/common/repeatModeMap';
-import { useAudioEffectActive } from '@renderer/mainWindow/core/audioEffect/hooks';
-import { RoutePaths } from '@renderer/mainWindow/routes';
 import { Artwork } from '../../ui/Artwork';
 import { Marquee } from '../../ui/Marquee';
 import { toggleQueueDrawer } from '../QueueDrawer/queueDrawerState';
@@ -37,6 +26,7 @@ import { ProgressBar, TimeDisplay } from './ProgressBar';
 import VolumePopover from './VolumePopover';
 import SpeedPopover from './SpeedPopover';
 import QualityPopover from './QualityPopover';
+import AudioEffectPopover from './AudioEffectPopover';
 import './index.scss';
 
 // ─── PlayerBar ───
@@ -48,7 +38,7 @@ import './index.scss';
  * 底部固定播放栏，三列布局：
  * - 左侧：封面 + 歌曲信息（Marquee 滚动）
  * - 中间：播放控制（上/下一首、播放/暂停、播放模式、歌词）
- * - 右侧：音质、倍速气泡、音量气泡、播放列表
+ * - 右侧：音效面板、音质、倍速气泡、音量气泡、播放列表（详情页底栏与这里同序）
  *
  * 进度条独立为 ProgressBar 子组件隔离高频更新。
  * 音量、倍速各自独立为垂直气泡面板子组件。
@@ -58,8 +48,6 @@ export default function PlayerBar() {
     const currentMusic = useCurrentMusic();
     const playerState = usePlayerState();
     const repeatMode = useRepeatMode();
-    const navigate = useNavigate();
-    const audioEffectActive = useAudioEffectActive();
 
     const [enableDesktopLyric] = useConfigValue('lyric.enableDesktopLyric');
 
@@ -184,14 +172,7 @@ export default function PlayerBar() {
 
                 {/* ── 右侧: 工具 ── */}
                 <div className="l-player-bar__right">
-                    <button
-                        className={cn('l-player-bar__ctrl-btn', audioEffectActive && 'is-active')}
-                        type="button"
-                        title={t('audio_effect.title')}
-                        onClick={() => navigate(`/${RoutePaths.AudioEffect}`)}
-                    >
-                        <SlidersVertical size={15} />
-                    </button>
+                    <AudioEffectPopover owner="player-bar" />
                     <QualityPopover />
                     <SpeedPopover />
                     <VolumePopover />
