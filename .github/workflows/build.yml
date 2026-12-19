@@ -91,10 +91,11 @@ jobs:
                   $version = node -p "require('./package.json').version"
                   echo "VERSION=$version" >> $env:GITHUB_ENV
             - run: pnpm run package
-            - uses: maotoumao/inno-setup-action-cli@main
-              with:
-                  filepath: ./release/build-windows.iss
-                  variables: /DMyAppVersion=${{ env.VERSION }} /DMyAppId=${{ secrets.MYAPPID }}
+            - uses: ./.github/actions/setup-inno
+            - name: Build installer
+              env:
+                  MYAPPID: ${{ secrets.MYAPPID }}
+              run: '& $env:ISCC "/DMyAppVersion=$env:VERSION" "/DMyAppId=$env:MYAPPID" ./release/build-windows.iss'
             - name: Rename setup file
               run: |
                   Rename-Item -Path "./out/MusicFreeSetup.exe" -NewName "MusicFree-${{ env.VERSION }}-win32-x64-setup.exe"
@@ -156,10 +157,12 @@ jobs:
                     Copy-Item $_.FullName $target -Force
                   }
             - run: pnpm run package
-            - uses: maotoumao/inno-setup-action-cli@main
-              with:
-                  filepath: ./release/build-windows.iss
-                  variables: /DMyAppVersion=${{ env.VERSION }} /DMyAppId=${{ secrets.MYAPPID }}
+            - uses: ./.github/actions/setup-inno
+            # Win7/8 构建保留原生向导（自绘界面依赖的系统能力在 Win7 上不完整）
+            - name: Build installer
+              env:
+                  MYAPPID: ${{ secrets.MYAPPID }}
+              run: '& $env:ISCC "/DMyAppVersion=$env:VERSION" "/DMyAppId=$env:MYAPPID" /DLegacyWizard ./release/build-windows.iss'
             - name: Rename setup file
               run: |
                   Rename-Item -Path "./out/MusicFreeSetup.exe" -NewName "MusicFree-${{ env.VERSION }}-win32-x64-legacy-setup.exe"
