@@ -38,8 +38,46 @@ const STREAM_MANIFEST_MIMES = [
     'application/dash+xml',
 ];
 
+/** ISO BMFF（MP4）ftyp box 里的 DASH 分片品牌 */
+const DASH_FTYP_BRANDS = new Set(['dash', 'msix', 'dsms']);
+
+/** 按文件头魔数兜底识别音频格式（music-metadata 无法解析分片 MP4 等场景时使用） */
+export async function detectAudioExtByMagic(filePath: string): Promise<string | null> {
+    let fh: fsp.FileHandle | undefined;
+    try {
+        fh = await fsp.open(filePath, 'r');
+        const buf = Buffer.alloc(64);
+        const { bytesRead } = await fh.read(buf, 0, 64, 0);
+        if (bytesRead < 12) return null;
+
+        // ISO BMFF / MP4: [4..7] === 'ftyp'
+        if (buf.toString('ascii', 4, 8) === 'ftyp') {
+            const rawSize = buf.readUInt32BE(0);
+            const boxSize = rawSize >= 16 ? Math.min(rawSize, bytesRead) : bytesRead;
+            const majorBrand = buf.toString('ascii', 8, 12).trim();
+            if (DASH_FTYP_BRANDS.has(majorBrand)) return '.m4s';
+            for (let offset = 16; offset + 4 <= boxSize; offset += 4) {
+                const brand = buf.toString('ascii', offset, offset + 4).trim();
+                if (DASH_FTYP_BRANDS.has(brand)) return '.m4s';
+            }
+            return '.m4a';
+        }
+
+        if (buf.toString('ascii', 0, 4) === 'fLaC') return '.flac';
+        if (buf.toString('ascii', 0, 4) === 'OggS') return '.ogg';
+        if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WAVE') {
+            return '.wav';
+        }
+    } catch {
+        /* 无法读取时交给 Content-Type 判断 */
+    } finally {
+        await fh?.close().catch(() => {});
+    }
+    return null;
+}
+
 /** 按文件内容识别音频格式对应的扩展名；无法识别时返回 null */
-async function detectAudioExt(filePath: string): Promise<string | null> {
+export async function detectAudioExt(filePath: string): Promise<string | null> {
     try {
         const { parseFile } = await import('music-metadata');
         const { format } = await parseFile(filePath, { skipCovers: true, duration: false });
@@ -54,9 +92,9 @@ async function detectAudioExt(filePath: string): Promise<string | null> {
         // MP4 的 container 是 ftyp 品牌列表（如 M4A/isom/iso2），按编码判断
         if (codec.startsWith('MPEG-4/') || codec === 'ALAC') return '.m4a';
     } catch {
-        /* 无法解析时交给 Content-Type 判断 */
+        /* 无法解析时退到文件头魔数判断 */
     }
-    return null;
+    return detectAudioExtByMagic(filePath);
 }
 
 /**

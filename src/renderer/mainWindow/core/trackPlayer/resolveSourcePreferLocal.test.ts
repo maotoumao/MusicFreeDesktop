@@ -49,6 +49,17 @@ describe('resolveSourcePreferLocal', () => {
         assert.deepEqual(calls, [undefined]);
         assert.equal(pluginCalls, 0);
 
+        // skipLocal 时直接走插件，不尝试本地文件
+        const remote = { url: 'https://remote/song.mp3', quality: 'high' as const };
+        const skipped = await resolveSourcePreferLocal({
+            quality: 'high',
+            skipLocal: true,
+            tryLocal: localStandard(calls),
+            fetchFromPlugin: async () => remote,
+        });
+        assert.deepEqual(skipped, remote);
+        assert.deepEqual(calls, [undefined]);
+
         await assert.rejects(
             resolveSourcePreferLocal({
                 quality: 'high',

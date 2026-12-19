@@ -129,6 +129,8 @@ class TrackPlayer {
     private loadSeq = 0;
     /** 进行中的 playIndex 加载序号，0 表示没有 */
     private loadingSeq = 0;
+    /** 本地已下载音源对应的 loadSeq（播放报错时重置下载并回退在线，-1 表示非本地下载源） */
+    private localDownloadSourceSeq = -1;
     /** 每次切换音质自增；只有最后一次选择生效 */
     private qualitySeq = 0;
 
@@ -320,6 +322,10 @@ class TrackPlayer {
             if (!result?.url) throw new Error('No media source');
 
             // 播放
+            this.localDownloadSourceSeq =
+                result.url.startsWith('file:') && downloadManager.isDownloaded(musicItem)
+                    ? seq
+                    : -1;
             store.set(qualityAtom, result.quality ?? quality);
             this.audioController.setTrackSource(result, musicItem);
             this.audioController.play();
@@ -510,6 +516,10 @@ class TrackPlayer {
                 // 换源前读取：等待期间用户可能暂停、拖动进度，降级下载中的指令也在此读出
                 const position = this.audioController.position;
                 const shouldPlay = this.audioController.isPlayRequested;
+                this.localDownloadSourceSeq =
+                    result.url.startsWith('file:') && downloadManager.isDownloaded(musicItem)
+                        ? seq
+                        : -1;
                 this.audioController.setTrackSource(result, musicItem);
                 this.audioController.seekTo(position);
                 if (shouldPlay) this.audioController.play();
@@ -630,6 +640,15 @@ class TrackPlayer {
 
         this.audioController.on('error', (_reason, _detail) => {
             const music = this.playQueue.getCurrentMusic();
+            if (music && this.localDownloadSourceSeq === this.loadSeq) {
+                // 本地已下载文件播放失败（如文件损坏或刚被删除）：重置下载记录并回退在线播放
+                this.localDownloadSourceSeq = -1;
+                downloadManager
+                    .removeDownload(music.platform, String(music.id), false)
+                    .catch(() => {});
+                void this.resumeFromTruncation(0, { skipLocal: true });
+                return;
+            }
             const retry = () => this.resumeFromTruncation(0, { similarOnly: true }); // 换相似歌重播
             if (!similarRetry.handle(music, this.loadSeq, retry))
                 this.handlePlayError(music, _detail);
@@ -851,6 +870,7 @@ class TrackPlayer {
         return resolveSourcePreferLocal({
             quality,
             requireQualityMatch: opts?.requireQualityMatch,
+            skipLocal: opts?.skipLocal,
             acceptLocalFallback: opts?.acceptLocalFallback,
             tryLocal: (targetQuality) => this.tryLocalSource(musicItem, targetQuality),
             fetchFromPlugin: () =>

@@ -23,6 +23,8 @@ export interface IResolveSourceOptions {
     similarOnly?: boolean;
     /** 启动恢复：还没开始播放，不换相似歌（首屏要等这次取音源，不能被跨插件搜索拖住） */
     skipSimilar?: boolean;
+    /** 跳过本地已下载文件，直接从插件获取在线音源（本地文件播放失败回退时用） */
+    skipLocal?: boolean;
     /** requireQualityMatch 时插件拿不到音源：是否改用这个音质不一致的本地文件（不传则不回退） */
     acceptLocalFallback?: (local: IPlugin.IMediaSourceResult) => boolean;
 }
