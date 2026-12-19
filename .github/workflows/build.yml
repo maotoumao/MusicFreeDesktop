@@ -1,9 +1,10 @@
 name: Build Desktop
-run-name: 构建桌面版 · ${{ github.ref_name }}
+run-name: 构建桌面版 · ${{ github.ref_name }}${{ (inputs.platform || 'all') != 'all' && format(' · {0}', inputs.platform) || '' }}
 
-# 构建全部平台安装包并上传为 Artifact（保留 30 天），不直接对外发版。
+# 默认构建全部平台安装包并上传为 Artifact（保留 30 天），不直接对外发版。
 #   - 发版：运行 "Release New Version"，它会调用本工作流构建版本提交。
 #   - 手动触发：用于冒烟测试；测过的包要原样发布时，手动运行 "Publish Release" 并填本次的 run_id。
+#     手动触发可以只选一个平台，方便打包自测；这样的构建 Publish Release 不收。被调用时总是构建全部平台。
 # 只有仓库拥有者能执行（actor 与 triggering_actor 都须是拥有者），不设审批。
 # 每个任务限时 60 分钟：曾有任务卡在 apt-get update 上跑满 6 小时。
 # 分发流程与契约见 scripts/release/DISTRIBUTION.md。
@@ -15,6 +16,21 @@ on:
                 required: true
                 type: string
     workflow_dispatch:
+        inputs:
+            platform:
+                description: '构建哪个平台（all = 全部；单平台只用于测试，Publish Release 不收）'
+                required: true
+                default: all
+                type: choice
+                options:
+                    - all
+                    - win32-x64
+                    - win32-x64-legacy
+                    - darwin-arm64
+                    - darwin-x64
+                    - darwin-x64-legacy
+                    - linux-amd64
+                    - linux-arm64
 
 permissions:
     contents: read
@@ -36,11 +52,14 @@ jobs:
             - name: Release script tests
               run: node --test 'scripts/release/test/*.test.mjs'
             - name: Generate build metadata
+              env:
+                  PLATFORM: ${{ inputs.platform || 'all' }}
               run: |
                   set -euo pipefail
-                  # 用 jq 生成，分支名里的引号等字符不会把 JSON 写坏
+                  # 用 jq 生成，分支名里的引号等字符不会把 JSON 写坏；platform 供 Publish Release 拒收单平台构建
                   jq -n --arg branch "$GITHUB_REF_NAME" --arg version "$(node -p "require('./package.json').version")" \
-                    --arg commit "$(git rev-parse HEAD)" '{branch: $branch, version: $version, commit: $commit}' > build-meta.json
+                    --arg commit "$(git rev-parse HEAD)" --arg platform "$PLATFORM" \
+                    '{branch: $branch, version: $version, commit: $commit, platform: $platform}' > build-meta.json
                   cat build-meta.json
             - uses: actions/upload-artifact@v6
               with:
@@ -51,7 +70,7 @@ jobs:
     build-windows:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && ((inputs.platform || 'all') == 'all' || inputs.platform == 'win32-x64')
         runs-on: windows-latest
         timeout-minutes: 60
         steps:
@@ -102,7 +121,7 @@ jobs:
     build-windows-legacy:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && ((inputs.platform || 'all') == 'all' || inputs.platform == 'win32-x64-legacy')
         runs-on: windows-latest
         timeout-minutes: 60
         steps:
@@ -167,7 +186,7 @@ jobs:
     build-macos-x64:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && ((inputs.platform || 'all') == 'all' || inputs.platform == 'darwin-x64')
         runs-on: macos-15-intel
         timeout-minutes: 60
         steps:
@@ -202,7 +221,7 @@ jobs:
     build-macos-arm64:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && ((inputs.platform || 'all') == 'all' || inputs.platform == 'darwin-arm64')
         runs-on: macos-latest
         timeout-minutes: 60
         steps:
@@ -239,7 +258,7 @@ jobs:
     build-macos-x64-legacy:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && ((inputs.platform || 'all') == 'all' || inputs.platform == 'darwin-x64-legacy')
         runs-on: macos-15-intel
         timeout-minutes: 60
         steps:
@@ -287,7 +306,7 @@ jobs:
     build-linux:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && ((inputs.platform || 'all') == 'all' || inputs.platform == 'linux-amd64')
         # ubuntu-latest 已是 26.04，自带 rpm 6；electron-installer-redhat 生成的 spec 在 rpm 4.20+ 上找不到待打包文件
         # （electron-userland/electron-installer-redhat#343），固定 24.04 与 arm64 任务一致
         runs-on: ubuntu-24.04
@@ -340,7 +359,7 @@ jobs:
     build-linux-arm64:
         needs: build-meta
         # 每个任务自己再判一次：「重跑失败的任务」会沿用已成功的 build-meta，不会重新判定
-        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+        if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && ((inputs.platform || 'all') == 'all' || inputs.platform == 'linux-arm64')
         runs-on: ubuntu-24.04-arm
         timeout-minutes: 60
         steps:

@@ -157,6 +157,12 @@ jobs:
                       echo "::error::build-meta.json commit ${meta_commit} does not match run head ${head_sha}."
                       exit 1
                     fi
+                    # 只构建了一个平台的测试包不能发布；没有 platform 字段的旧构建都是全平台
+                    meta_platform=$(jq -r '.platform // "all"' "$RUNNER_TEMP/meta/build-meta.json")
+                    if [ "$meta_platform" != "all" ]; then
+                      echo "::error::Run ${RUN_ID} only built '${meta_platform}'. Publish needs a Build Desktop run with platform 'all'."
+                      exit 1
+                    fi
                     tag="v$(jq -r '.version' "$RUNNER_TEMP/meta/build-meta.json")"
                   fi
                   if [[ ! "$tag" =~ $TAG_PATTERN ]]; then
