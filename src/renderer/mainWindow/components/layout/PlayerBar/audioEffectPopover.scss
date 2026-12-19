@@ -1,0 +1,175 @@
+// ============================================================================
+// AudioEffectPopover — 「音效」按钮与快捷面板（底部播放栏、播放详情页共用）
+// ============================================================================
+//
+// 按钮沿用底部播放栏的 l-player-bar__ctrl-btn；面板外观与同一排的音质气泡一致（bg-modal + 描边 + 圆角卡片），
+// 从按钮上方弹出、右边与按钮对齐。
+// 宽 320：预设名多为 2～6 个字，音效包里的长名字单行省略、悬停看全名。
+// 选项列表按整行限高（8 行，窗口矮时 7 行），底部不露半行。
+
+.l-audio-effect-popover {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    .l-player-bar__ctrl-btn.is-open {
+        color: var(--color-text-primary);
+    }
+
+    &__spinner {
+        animation: l-audio-effect-popover-spin 1s linear infinite;
+    }
+
+    &__panel {
+        position: absolute;
+        bottom: calc(100% + var(--space-3));
+        right: 0;
+        z-index: var(--z-popover);
+        width: 320px;
+        padding: var(--space-2);
+        background-color: var(--color-bg-modal);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-md);
+    }
+
+    &__body {
+        display: flex;
+        flex-direction: column;
+    }
+
+    // ── 概览行：标签 + 当前选择 › ──
+
+    &__row,
+    &__option {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        width: 100%;
+        padding: 0 var(--space-3);
+        border: none;
+        border-radius: var(--radius-control);
+        background: none;
+        text-align: left;
+        color: var(--color-text-primary);
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--color-fill-subtle-hover);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: inset var(--focus-ring);
+        }
+    }
+
+    &__row {
+        height: var(--size-control-lg);
+        font-size: var(--text-body-size);
+    }
+
+    &__row-chevron {
+        flex-shrink: 0;
+        color: var(--color-text-muted);
+    }
+
+    &__row-label {
+        flex-shrink: 0;
+        margin-right: auto;
+    }
+
+    &__row-value {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--text-label-size);
+        color: var(--color-text-muted);
+    }
+
+    &__divider {
+        height: 1px;
+        margin: var(--space-1) var(--space-3);
+        background-color: var(--color-border-default);
+    }
+
+    // ── 选项列表 ──
+
+    &__list-header {
+        display: flex;
+        align-items: center;
+        // 标题文字与下方选项文字左对齐（返回按钮 32 + 2 = 对勾格 14 + 内边距 12 + 间距 8）
+        gap: var(--space-0-5);
+        height: var(--size-control-lg);
+        padding-bottom: var(--space-1);
+        margin-bottom: var(--space-1);
+        border-bottom: 1px solid var(--color-border-default);
+    }
+
+    &__back {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--size-control-sm);
+        height: var(--size-control-sm);
+        border: none;
+        border-radius: var(--radius-control);
+        background: none;
+        color: var(--color-text-secondary);
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--color-fill-subtle-hover);
+            color: var(--color-text-primary);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: var(--focus-ring);
+        }
+    }
+
+    &__list-title {
+        font-size: var(--text-body-size);
+        font-weight: var(--font-weight-semibold);
+    }
+
+    &__list {
+        display: flex;
+        flex-direction: column;
+        max-height: calc(8 * var(--size-control-md));
+        overflow-y: auto;
+
+        @media (max-height: 680px) {
+            max-height: calc(7 * var(--size-control-md));
+        }
+    }
+
+    &__option {
+        flex-shrink: 0;
+        height: var(--size-control-md);
+        font-size: var(--text-label-size);
+    }
+
+    // 选中只靠对勾表达，文字保持高对比（理由同按钮的 is-active）
+    &__check {
+        display: flex;
+        color: var(--color-fill-brand);
+        flex-shrink: 0;
+        width: var(--icon-xs); // 与对勾图标（14）同宽：没选中的行也留出这一格，文字对齐
+    }
+
+    &__option-label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+@keyframes l-audio-effect-popover-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}

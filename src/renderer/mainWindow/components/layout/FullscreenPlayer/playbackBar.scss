@@ -1,0 +1,127 @@
+// ============================================================================
+// FullscreenPlayer — 底栏（PlaybackControls）
+// ============================================================================
+//
+// 与主界面底部播放栏同一套排布、复用同一批按钮与气泡（l-player-bar__*），这里只放大尺寸、去掉背景：
+// - 左右边界与上方内容区对齐（左对封面左缘，右对右栏右缘），宽度见 panelLayout.scss 的 --fullscreen-player-content-w
+// - 顶部通栏进度条，这一行固定 24 高；下面一行三区：中区严格居中，左右两区各占剩余宽度的一半
+// - 按钮 36、图标 20；大窗口整体乘 --fullscreen-player-bar-k，窄窗口（< 1200）收紧一档
+
+.l-fullscreen-player {
+    &__bar {
+        position: relative;
+        z-index: 20; // 气泡要盖过上方的封面与歌词区（z-index 10）
+        flex-shrink: 0;
+        width: var(--fullscreen-player-content-w);
+        margin: 0 auto var(--space-6);
+
+        --fullscreen-player-bar-btn: calc(var(--size-control-md) * var(--fullscreen-player-bar-k));
+        --fullscreen-player-bar-icon: calc(var(--icon-md) * var(--fullscreen-player-bar-k));
+        --fullscreen-player-bar-gap: calc(var(--space-2) * var(--fullscreen-player-bar-k));
+        --fullscreen-player-bar-center-gap: calc(var(--space-4) * var(--fullscreen-player-bar-k));
+
+        @media (max-width: 1199px) {
+            --fullscreen-player-bar-btn: var(--size-control-sm);
+            --fullscreen-player-bar-icon: 18px;
+            --fullscreen-player-bar-gap: var(--space-1);
+            --fullscreen-player-bar-center-gap: var(--space-3);
+        }
+    }
+
+    // 进度条：这一行固定 24 高、轨道垂直居中（3px，悬停 5px，同主界面），悬停变粗不会把整页撑动
+    &__bar-progress.progress-bar--slim {
+        height: 24px;
+        padding: 0;
+    }
+
+    &__bar-row {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        height: var(--fullscreen-player-bar-row-h);
+    }
+
+    &__bar-left,
+    &__bar-right {
+        display: flex;
+        align-items: center;
+        gap: var(--fullscreen-player-bar-gap);
+        min-width: 0;
+    }
+
+    &__bar-left {
+        justify-self: start;
+    }
+
+    &__bar-right {
+        justify-self: end;
+    }
+
+    &__bar-center {
+        display: flex;
+        align-items: center;
+        gap: var(--fullscreen-player-bar-center-gap);
+    }
+
+    // ── 复用的主界面按钮：只改尺寸与配色 ──
+
+    &__bar {
+        .l-player-bar__ctrl-btn,
+        .favorite-btn,
+        .download-btn {
+            width: var(--fullscreen-player-bar-btn);
+            height: var(--fullscreen-player-bar-btn);
+            border-radius: var(--radius-pill);
+            transition:
+                color var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard);
+
+            &:hover {
+                background-color: var(--color-fill-subtle-hover);
+            }
+        }
+
+        .l-player-bar__ctrl-btn svg {
+            width: var(--fullscreen-player-bar-icon);
+            height: var(--fullscreen-player-bar-icon);
+        }
+
+        // 收藏、下载按钮的图标撑满按钮（size="100%"），用内边距收成与其他图标同大
+        .favorite-btn,
+        .download-btn {
+            padding: calc(
+                (var(--fullscreen-player-bar-btn) - var(--fullscreen-player-bar-icon)) / 2
+            );
+        }
+
+        .l-player-bar__popover-anchor {
+            margin-left: 0;
+        }
+
+        .l-player-bar__quality {
+            font-size: calc(var(--text-caption-size) * var(--fullscreen-player-bar-k));
+            padding: 5px var(--space-2); // 主界面是 4px 6px，按钮放大后略加宽
+        }
+
+        // 倍速、音量气泡里的读数：主界面用 disabled 灰，在详情页深色气泡上太暗
+        .l-player-bar__popover-value {
+            color: var(--color-text-muted);
+        }
+
+        .l-player-bar__time {
+            margin-left: var(--space-1);
+            font-size: calc(var(--text-label-size) * var(--fullscreen-player-bar-k));
+            color: var(--color-text-muted);
+        }
+
+        // 分隔线随按钮放大：普通 16、队列前的 --tall 20（主界面是 12 / 16）
+        .l-player-bar__divider {
+            height: calc(16px * var(--fullscreen-player-bar-k));
+            margin: 0 var(--space-1);
+        }
+
+        .l-player-bar__divider--tall {
+            height: calc(20px * var(--fullscreen-player-bar-k));
+        }
+    }
+}

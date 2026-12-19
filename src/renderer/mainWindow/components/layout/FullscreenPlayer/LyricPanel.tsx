@@ -228,6 +228,27 @@ const LyricPanel = memo(function LyricPanel({
         });
     }, [activeIndex]);
 
+    // 歌词区高度变化（缩放窗口）时把高亮行重新居中：暂停时高亮行不变，不重排就会落进底部渐隐里
+    const hasLyric = lyricItems.length > 0;
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+        let lastHeight = container.offsetHeight;
+        const observer = new ResizeObserver(() => {
+            const height = container.offsetHeight;
+            if (height === lastHeight) return;
+            lastHeight = height;
+            if (isUserScrolling.current) return;
+            const activeEl = container.querySelector<HTMLElement>(
+                `[data-lyric-index="${activeIndexRef.current}"]`,
+            );
+            if (!activeEl) return;
+            container.scrollTop = activeEl.offsetTop - height / 2 + activeEl.offsetHeight / 2;
+        });
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, [hasLyric]);
+
     /** 拖拽开始（文本选择模式下跳过） */
     const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
         if (isSelectableRef.current) return;

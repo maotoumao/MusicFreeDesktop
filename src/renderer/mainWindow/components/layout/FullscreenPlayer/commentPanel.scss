@@ -52,6 +52,13 @@
         font-size: var(--text-label-size);
     }
 
+    // 回复里的小头像：20px 起，大窗口随 step 到 24px
+    &__comment-avatar--sm {
+        width: calc(var(--icon-md) + 2 * var(--fullscreen-player-step));
+        height: calc(var(--icon-md) + 2 * var(--fullscreen-player-step));
+        font-size: var(--text-caption-size);
+    }
+
     &__comment-avatar-img {
         width: 100%;
         height: 100%;
@@ -138,20 +145,29 @@
         }
     }
 
-    // ── 回复（只平铺一层） ──
+    // ── 回复（只平铺一层）：一条评论的所有回复合成一个浅底块，不逐条做卡片 ──
 
     &__comment-replies {
         margin-top: var(--space-3);
-        padding-left: var(--space-3);
-        border-left: 2px solid var(--color-border-default);
+        padding: var(--space-3);
+        border-radius: var(--radius-card);
+        background-color: var(--color-fill-subtle);
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        gap: var(--space-2);
+        gap: var(--space-3);
+
+        // 「展开其余 N 条回复」与回复正文左对齐；上间距已由 gap 给出
+        > .l-fullscreen-player__comment-link {
+            margin-top: 0;
+            margin-left: calc(var(--icon-md) + 2 * var(--fullscreen-player-step) + var(--space-2));
+        }
     }
 
     &__comment-reply {
         align-self: stretch;
+        display: flex;
+        gap: var(--space-2);
 
         .l-fullscreen-player__comment-text {
             font-size: calc(var(--text-label-size) + var(--fullscreen-player-step));

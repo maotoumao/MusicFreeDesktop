@@ -20,6 +20,12 @@
         bottom: calc(var(--size-player-h) + 6px); // 72px + 6px progress padding
     }
 
+    // 在播放详情页上打开：层级高过详情页，底部让出详情页的底栏（尺寸见 FullscreenPlayer/panelLayout.scss）
+    &.is-over-fullscreen.drawer {
+        z-index: calc(var(--z-fullscreen) + 1);
+        bottom: calc(var(--fullscreen-player-bar-h) + var(--space-6));
+    }
+
     // ── 覆盖 Drawer 默认 body padding（我们自己管内边距） ──
     .drawer__body {
         padding: 0;

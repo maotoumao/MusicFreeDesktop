@@ -24,6 +24,8 @@ const WHEEL_STEP = 0.02;
 /** 键盘方向键 / PageUp、PageDown 步进 */
 const KEYBOARD_STEP = 0.05;
 const KEYBOARD_LARGE_STEP = 0.2;
+/** 静音前的音量；主界面底栏和详情页底栏两个实例共用，在一处静音、另一处取消也能恢复 */
+const lastUnmutedVolume = { current: 1 };
 
 /**
  * VolumePopover
@@ -43,7 +45,6 @@ const VolumePopover = memo(function VolumePopover() {
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const trackRef = useRef<HTMLDivElement>(null);
     const isDraggingRef = useRef(false);
-    const prevVolumeRef = useRef(1);
     /** 供原生 wheel listener 读取最新值，避免闭包过时 */
     const volumeRef = useRef(volume);
     volumeRef.current = volume;
@@ -132,9 +133,9 @@ const VolumePopover = memo(function VolumePopover() {
                 title={t('playback.volume_percent', { volume: volumePct })}
                 onClick={() => {
                     if (volume === 0) {
-                        trackPlayer.setVolume(prevVolumeRef.current || 1);
+                        trackPlayer.setVolume(lastUnmutedVolume.current || 1);
                     } else {
-                        prevVolumeRef.current = volume;
+                        lastUnmutedVolume.current = volume;
                         trackPlayer.setVolume(0);
                     }
                 }}

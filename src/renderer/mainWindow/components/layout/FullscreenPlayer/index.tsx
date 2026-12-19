@@ -5,14 +5,13 @@
 import { useState, useEffect, useCallback, useRef, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronDown, MoreHorizontal, Languages, TextCursorInput } from 'lucide-react';
-import { DesktopLyric, Romanization } from '@renderer/common/icons';
+import { ChevronDown, Languages, Settings, TextCursorInput } from 'lucide-react';
+import { Romanization } from '@renderer/common/icons';
 import { useAtomValue, useStore } from 'jotai/react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@common/cn';
 import { transition as motionTransition } from '@common/motionTokens';
 import { useCurrentMusic, useLyric } from '@renderer/mainWindow/core/trackPlayer/hooks';
-import { useConfigValue } from '@renderer/common/hooks/useConfigValue';
 import { syncKV } from '@renderer/common/kvStore';
 import defaultCover from '@assets/imgs/album-cover.jpg';
 import { fullscreenPlayerOpenAtom, closeFullscreenPlayer } from './fullscreenPlayerState';
@@ -25,9 +24,15 @@ import { useCommentPluginHash } from './useMusicComments';
 import { modalStackAtom } from '../../ui/Modal/modalManager';
 import { contextMenuAtom } from '../../ui/ContextMenu/contextMenuManager';
 import { WindowControls } from '../WindowControls';
+import { queueDrawerOpenAtom, closeQueueDrawer } from '../QueueDrawer/queueDrawerState';
+import {
+    audioEffectPopoverOwnerAtom,
+    closeAudioEffectPopover,
+} from '../PlayerBar/audioEffectPopoverState';
 import './index.scss';
 import './lyricKaraoke.scss';
 import './panelLayout.scss';
+import './playbackBar.scss';
 
 // ─── 动画配置 ───
 
@@ -89,8 +94,9 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
         if (next === 'comment') setCommentsMounted(true);
     }, []);
 
-    // Escape 一次只关一层：上面还有弹窗、右键菜单时交给它们；歌词设置开着时先关设置。
-    // 捕获阶段监听，才能在右键菜单（document 上监听）关掉自己之前看到它还开着
+    // Escape 一次只关一层：上面还有弹窗、右键菜单时交给它们；音效面板、歌词设置、播放队列开着时先关它们。
+    // 捕获阶段监听，才能在右键菜单（document 上监听）关掉自己之前看到它还开着；
+    // 关掉一层后停止传播，免得面板、抽屉自己的 Esc 处理再关一层
     const settingsOpenRef = useRef(settingsOpen);
     settingsOpenRef.current = settingsOpen;
     const store = useStore();
@@ -99,8 +105,19 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
         const handler = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
             if (store.get(modalStackAtom).length || store.get(contextMenuAtom)) return;
+            if (store.get(audioEffectPopoverOwnerAtom) === 'fullscreen') {
+                e.stopPropagation();
+                closeAudioEffectPopover();
+                return;
+            }
             if (settingsOpenRef.current) {
+                e.stopPropagation();
                 setSettingsOpen(false);
+                return;
+            }
+            if (store.get(queueDrawerOpenAtom)) {
+                e.stopPropagation();
+                closeQueueDrawer();
                 return;
             }
             closeFullscreenPlayer();
@@ -150,15 +167,6 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
     const lyricState = useLyric();
     const hasTranslation = lyricState?.parser?.hasTranslation ?? false;
     const hasRomanization = lyricState?.parser?.hasRomanization ?? false;
-
-    // 桌面歌词状态
-    const [desktopLyricEnabled, setDesktopLyricEnabled] = useConfigValue(
-        'lyric.enableDesktopLyric',
-    );
-
-    const handleDesktopLyricToggle = useCallback(() => {
-        setDesktopLyricEnabled(!desktopLyricEnabled);
-    }, [desktopLyricEnabled, setDesktopLyricEnabled]);
 
     const handleTranslationToggle = useCallback(() => {
         handleShowTranslationChange(!showTranslation);
@@ -228,9 +236,6 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                                     }}
                                 />
                             </div>
-
-                            {/* 播放控制面板 */}
-                            <PlaybackControls />
                         </div>
 
                         {/* 右: 歌词区域 */}
@@ -257,42 +262,15 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                                 </p>
                             </div>
 
-                            <PanelTabs
-                                active={activeTab}
-                                commentsAvailable={commentsAvailable}
-                                onChange={handleTabChange}
-                            />
-
-                            {/* 歌词 / 评论 */}
-                            <div className="l-fullscreen-player__lyric-container">
-                                {activeTab === 'lyric' && (
-                                    <div
-                                        id={PANEL_IDS.lyric.panel}
-                                        role="tabpanel"
-                                        aria-labelledby={PANEL_IDS.lyric.tab}
-                                        className="l-fullscreen-player__tabpanel"
-                                    >
-                                        <LyricPanel
-                                            fontScale={fontScale}
-                                            showTranslation={showTranslation}
-                                            showRomanization={showRomanization}
-                                            isSelectable={isSelectable}
-                                        />
-                                    </div>
-                                )}
-                                {commentsMounted && currentMusic && commentPluginHash && (
-                                    <CommentPanel
-                                        music={currentMusic}
-                                        pluginHash={commentPluginHash}
-                                        active={activeTab === 'comment'}
-                                        panelId={PANEL_IDS.comment.panel}
-                                        tabId={PANEL_IDS.comment.tab}
-                                    />
-                                )}
-
-                                {/* 右下角工具栏：选择 / 翻译 / 音译 / 桌面歌词 / 设置（只属于歌词） */}
+                            <div className="l-fullscreen-player__tab-row">
+                                <PanelTabs
+                                    active={activeTab}
+                                    commentsAvailable={commentsAvailable}
+                                    onChange={handleTabChange}
+                                />
+                                {/* 歌词工具：选择 / 翻译 / 音译 / 设置（只属于歌词；桌面歌词在底栏中区，与主界面一致） */}
                                 <div
-                                    className="l-fullscreen-player__settings-anchor"
+                                    className="l-fullscreen-player__lyric-tools"
                                     hidden={activeTab !== 'lyric'}
                                 >
                                     <button
@@ -351,34 +329,18 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                                         <Romanization size={16} />
                                     </button>
                                     <button
-                                        className={cn(
-                                            'l-fullscreen-player__tool-btn',
-                                            desktopLyricEnabled && 'is-active',
-                                        )}
-                                        type="button"
-                                        title={
-                                            desktopLyricEnabled
-                                                ? t('lyric.close_desktop')
-                                                : t('lyric.open_desktop')
-                                        }
-                                        aria-label={t('playback.desktop_lyric')}
-                                        aria-pressed={!!desktopLyricEnabled}
-                                        onClick={handleDesktopLyricToggle}
-                                    >
-                                        <DesktopLyric size={16} />
-                                    </button>
-                                    <button
                                         ref={settingsTriggerRef}
                                         type="button"
                                         className={cn(
-                                            'l-fullscreen-player__settings-trigger',
-                                            settingsOpen && 'is-active',
+                                            'l-fullscreen-player__tool-btn',
+                                            settingsOpen && 'is-open',
                                         )}
+                                        aria-expanded={settingsOpen}
                                         onClick={() => setSettingsOpen((prev) => !prev)}
                                         title={t('lyric.settings')}
                                         aria-label={t('lyric.settings')}
                                     >
-                                        <MoreHorizontal size={16} />
+                                        <Settings size={16} />
                                     </button>
 
                                     <LyricSettingsPopover
@@ -390,8 +352,39 @@ const FullscreenPlayer = memo(function FullscreenPlayer() {
                                     />
                                 </div>
                             </div>
+
+                            {/* 歌词 / 评论 */}
+                            <div className="l-fullscreen-player__lyric-container">
+                                {activeTab === 'lyric' && (
+                                    <div
+                                        id={PANEL_IDS.lyric.panel}
+                                        role="tabpanel"
+                                        aria-labelledby={PANEL_IDS.lyric.tab}
+                                        className="l-fullscreen-player__tabpanel"
+                                    >
+                                        <LyricPanel
+                                            fontScale={fontScale}
+                                            showTranslation={showTranslation}
+                                            showRomanization={showRomanization}
+                                            isSelectable={isSelectable}
+                                        />
+                                    </div>
+                                )}
+                                {commentsMounted && currentMusic && commentPluginHash && (
+                                    <CommentPanel
+                                        music={currentMusic}
+                                        pluginHash={commentPluginHash}
+                                        active={activeTab === 'comment'}
+                                        panelId={PANEL_IDS.comment.panel}
+                                        tabId={PANEL_IDS.comment.tab}
+                                    />
+                                )}
+                            </div>
                         </div>
                     </div>
+
+                    {/* ── 底栏：与主界面底部播放栏同序 ── */}
+                    <PlaybackControls />
                 </motion.div>
             )}
         </AnimatePresence>,

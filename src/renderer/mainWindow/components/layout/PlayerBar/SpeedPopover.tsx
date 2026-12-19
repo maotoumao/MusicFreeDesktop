@@ -22,6 +22,8 @@ const WHEEL_STEP = 0.25;
 /** 键盘方向键 / PageUp、PageDown 步进 */
 const KEYBOARD_STEP = 0.05;
 const KEYBOARD_LARGE_STEP = 0.25;
+/** 切回 1x 前的倍速；主界面底栏和详情页底栏两个实例共用 */
+const lastNonDefaultSpeed = { current: 1 };
 
 /** 倍速值 → 百分比 (0~100) */
 function speedToPct(speed: number): number {
@@ -60,7 +62,6 @@ const SpeedPopover = memo(function SpeedPopover() {
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const trackRef = useRef<HTMLDivElement>(null);
     const isDraggingRef = useRef(false);
-    const prevSpeedRef = useRef(1);
     /** 供原生 wheel listener 读取最新值，避免闭包过时 */
     const speedRef = useRef(speed);
     speedRef.current = speed;
@@ -150,10 +151,12 @@ const SpeedPopover = memo(function SpeedPopover() {
                 onClick={() => {
                     if (Math.abs(speed - 1) < 0.01) {
                         // 当前1x → 恢复之前的倍速
-                        trackPlayer.setSpeed(prevSpeedRef.current !== 1 ? prevSpeedRef.current : 1);
+                        trackPlayer.setSpeed(
+                            lastNonDefaultSpeed.current !== 1 ? lastNonDefaultSpeed.current : 1,
+                        );
                     } else {
                         // 当前非1x → 保存当前值，切回1x
-                        prevSpeedRef.current = speed;
+                        lastNonDefaultSpeed.current = speed;
                         trackPlayer.setSpeed(1);
                     }
                 }}

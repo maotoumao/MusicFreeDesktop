@@ -4,7 +4,15 @@
 //
 // 绝对定位气泡，包含字号调节、翻译开关、下载歌词、搜索替换歌词等功能。
 
-import { useCallback, useRef, useEffect, useState, memo, type RefObject } from 'react';
+import {
+    useCallback,
+    useRef,
+    useEffect,
+    useLayoutEffect,
+    useState,
+    memo,
+    type RefObject,
+} from 'react';
 import { Download, Search, Unlink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../ui/Button';
@@ -19,6 +27,9 @@ import { showToast } from '../../ui/Toast';
 import systemUtil from '@infra/systemUtil/renderer';
 import fsUtil from '@infra/fsUtil/renderer';
 import mediaMeta from '@infra/mediaMeta/renderer';
+
+/** 面板底边与底栏之间留的空隙（px） */
+const SETTINGS_BOTTOM_GAP = 8;
 
 interface LyricSettingsPopoverProps {
     /** 是否打开 */
@@ -81,6 +92,24 @@ export default memo(function LyricSettingsPopover({
             document.removeEventListener('mousedown', handler);
         };
     }, [open, onClose, triggerRef]);
+
+    // 面板从歌词工具下方弹出：窗口矮时高度收到底栏上方为止，放不下的内容在面板里滚动。
+    // 切歌后歌名行数可能变，标签行和面板跟着上下移，也要重算
+    useLayoutEffect(() => {
+        const panel = panelRef.current;
+        if (!open || !panel) return;
+        const fit = () => {
+            const bar = panel
+                .closest('.l-fullscreen-player')
+                ?.querySelector('.l-fullscreen-player__bar');
+            if (!bar) return;
+            const room = bar.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+            panel.style.maxHeight = `${Math.max(room - SETTINGS_BOTTOM_GAP, 0)}px`;
+        };
+        fit();
+        window.addEventListener('resize', fit);
+        return () => window.removeEventListener('resize', fit);
+    }, [open, currentMusic]);
 
     /** 歌词偏移变化 */
     const handleLyricOffsetChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {

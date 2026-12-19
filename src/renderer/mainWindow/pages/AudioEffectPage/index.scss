@@ -7,8 +7,13 @@
 // 布局参照设置页：顶部标题 + 导出按钮不滚动，下方三张卡片独立滚动。
 // 卡片观感与设置页 p-setting__card 一致。
 // 曲线高度、滑块高度、轨道 / 拇指尺寸、旋钮栅格列宽是本页专用的版式尺寸，没有对应的全局变量，直接写死。
+// 宽窗口里标题行和卡片最宽 --audio-effect-content-max-width，靠左与页面标题对齐，多出的宽度留在右侧；
+// 滚动条仍在窗口右缘（限的是 __header / __content，不是滚动容器 __body）。
 
 .p-audio-effect {
+    // 1120：均衡器每段约 100px（与 1440 宽窗口时相当），内置音效在宽屏下排成一行
+    --audio-effect-content-max-width: 1120px;
+
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -18,6 +23,7 @@
 
     &__header {
         flex-shrink: 0;
+        max-width: var(--audio-effect-content-max-width);
         padding-top: var(--space-4);
         display: flex;
         align-items: flex-end;
@@ -45,6 +51,7 @@
     }
 
     &__content {
+        max-width: var(--audio-effect-content-max-width);
         display: flex;
         flex-direction: column;
         gap: var(--space-8);
@@ -120,7 +127,12 @@
     &__chips {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--space-2);
+        gap: var(--space-3) var(--space-2); // 换行时行距略大于左右间距，几行 chips 不挤成一团
+
+        // 左右内边距比全局 Chip（12px）收 2px：中文预设在 1080 / 1440 宽时不至于只剩最后一个单独换行
+        > .chip {
+            padding-inline: 10px;
+        }
     }
 
     // 音效包里的名字可能很长：截断，完整名字放 title
@@ -247,7 +259,7 @@
     &__knobs {
         display: flex;
         flex-direction: column;
-        gap: var(--space-4);
+        gap: var(--space-6);
     }
 
     &__knob {

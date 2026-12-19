@@ -6,7 +6,7 @@ import { nodesResponseDb } from '@common/audioEffect/response';
 import audioEffect from '@renderer/mainWindow/core/audioEffect';
 import { useEqPresets, useEqualizer } from '@renderer/mainWindow/core/audioEffect/hooks';
 import { Chip } from '@renderer/mainWindow/components/ui/Chip';
-import { freqLabel, presetLabel } from '../lib/presetLabel';
+import { freqLabel, presetLabel } from '@renderer/mainWindow/core/audioEffect/presetLabel';
 import { BandSlider } from './BandSlider';
 import { ResponseCurve } from './ResponseCurve';
 import { SectionCard } from './SectionCard';

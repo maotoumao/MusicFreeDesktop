@@ -3,6 +3,9 @@
 // ============================================================================
 //
 // BEM Block: p-setting
+//
+// 宽窗口里标题、标签栏和卡片最宽 --setting-content-max-width，靠左与页面标题对齐，多出的宽度留在右侧；
+// 滚动条仍在窗口右缘（限的是 __header / __content，不是滚动容器 __body）。
 
 // ── 按钮基础重置 mixin ──
 @mixin btn-reset {
@@ -23,6 +26,9 @@
 }
 
 .p-setting {
+    // 960：设置项的文字和右侧控件不至于隔得太远，路径、下拉框、两列快捷键仍放得下
+    --setting-content-max-width: 960px;
+
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -32,6 +38,7 @@
 
     &__header {
         flex-shrink: 0;
+        max-width: var(--setting-content-max-width);
         padding-top: var(--space-4);
         display: flex;
         flex-direction: column;
@@ -64,6 +71,7 @@
     }
 
     &__content {
+        max-width: var(--setting-content-max-width);
         display: flex;
         flex-direction: column;
         gap: var(--space-8);
@@ -131,7 +139,6 @@
         color: var(--color-text-secondary);
         margin-top: var(--space-1);
         line-height: var(--text-caption-leading);
-        white-space: nowrap;
     }
 
     &__row-control {

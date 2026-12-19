@@ -2,13 +2,37 @@
 // FullscreenPlayer — 内容区尺寸、右栏标签与本页局部颜色 token
 // ============================================================================
 //
-// - 大窗口沿用原来的比例布局，封面、右栏各有上限，多出的宽度均分到两侧：
-//   封面不至于压过文字，评论每行不至于过长
+// - 内容区（封面 + 栏间距 + 右栏）与底栏同宽、水平居中：封面、右栏各有上限，多出的宽度均分到两侧，
+//   封面不至于压过文字，评论每行不至于过长；底栏左右边界与封面左缘、右栏右缘对齐
+// - 底栏（playbackBar.scss）在窗口宽高都较大时整体放大：--fullscreen-player-bar-k 为 1 / 1.15 / 1.25
 // - 窗口大于 1440×900 时，评论字号、头像、歌名和标签随窗口略微放大：
 //   基准增量 --fullscreen-player-step 为 0～2px，各处按倍数取用（字号 ×1，歌名和条目间距 ×2，头像 ×4）
 // - 本文件在 index.scss 之后引入，__body、__artwork-wrapper、__right、__song-title 的同名规则在这里覆盖或补充
+// - 底栏复用主界面底栏的按钮与气泡（bg-modal、border-subtle、border-strong、焦点环内圈 bg-base），
+//   主题包可能把它们改成浅色，这里固定成深色
 // - 窗口较矮时压缩标题区，把高度留给歌词 / 评论，歌词字号不变
 // - 右栏「歌词 | 评论」标签栏固定 44 高，切换标签时下面的内容不上下跳
+
+// 底栏尺寸放在 :root：播放队列抽屉在详情页上打开时（挂在 body 上）也要按它留出底栏
+// 底栏 = 进度条这一行 24 + 按钮行；窗口宽高都较大时整体放大，窄窗口按钮行收紧
+:root {
+    --fullscreen-player-bar-k: 1;
+    --fullscreen-player-bar-row-h: calc(64px * var(--fullscreen-player-bar-k));
+    --fullscreen-player-bar-h: calc(24px + var(--fullscreen-player-bar-row-h));
+
+    @media (max-width: 1199px) {
+        --fullscreen-player-bar-row-h: 56px;
+    }
+
+    // 高度阈值按最大化窗口算（扣掉任务栏 / 菜单栏），不只是真全屏才命中
+    @media (min-width: 1920px) and (min-height: 1000px) {
+        --fullscreen-player-bar-k: 1.15;
+    }
+
+    @media (min-width: 2560px) and (min-height: 1350px) {
+        --fullscreen-player-bar-k: 1.25;
+    }
+}
 
 .l-fullscreen-player {
     // 局部颜色 token：全屏页恒为深色；index.scss 开头覆盖的半透明文字色最亮只到 60% 白（muted），
@@ -17,6 +41,29 @@
     --fullscreen-player-tab-color: rgba(255, 255, 255, 0.65);
     --fullscreen-player-comment-name-color: rgba(255, 255, 255, 0.8); // 评论昵称
     --fullscreen-player-comment-text-color: rgba(255, 255, 255, 0.92); // 评论正文：长读不刺眼
+    --color-bg-modal: rgb(30, 30, 30);
+    --color-border-subtle: rgba(255, 255, 255, 0.05);
+    --color-border-strong: rgba(255, 255, 255, 0.16);
+    --color-bg-base: var(--color-bg-fullscreen);
+
+    // ── 内容区与底栏的几何（宽度按窗口算，底栏与内容区共用；底栏高度见文件开头的 :root） ──
+    // 封面：左右各留 10% 后的 40%；不超过 58vh、720；也不超过 Header 与底栏之间的高度再留出上下 24
+    // （160 = Header 88 + 底栏下边距 24 + 上下 24）
+    --fullscreen-player-cover: min(
+        32vw,
+        58vh,
+        720px,
+        calc(100vh - 160px - var(--fullscreen-player-bar-h))
+    );
+    --fullscreen-player-gap: min(6.4vw, 176px); // 176 = 封面、右栏都到顶时的栏间距
+    --fullscreen-player-right: min(
+        calc(80vw - var(--fullscreen-player-cover) - var(--fullscreen-player-gap)),
+        864px
+    );
+    --fullscreen-player-content-w: calc(
+        var(--fullscreen-player-cover) + var(--fullscreen-player-gap) +
+            var(--fullscreen-player-right)
+    );
 
     // 宽高都超过 1440×900 后按较紧的一边线性增长：宽 2400 或高 1260 时到顶 2px
     --fullscreen-player-step: clamp(
@@ -26,7 +73,11 @@
     );
 
     &__body {
-        column-gap: min(8%, 176px); // 176 = 封面、右栏都到顶时的栏间距
+        width: var(--fullscreen-player-content-w);
+        margin-inline: auto;
+        padding: 0;
+        justify-content: flex-start;
+        column-gap: var(--fullscreen-player-gap);
         // 窗口高度低于约 1272 时取 992，对常见窗口不起作用；更高的窗口按 78% 高度、最多 1200，
         // 上下留出余量，不让歌词区拉得过长
         max-height: clamp(992px, 78vh, 1200px);
@@ -34,28 +85,37 @@
     }
 
     &__artwork-wrapper {
-        // 720 = 封面上限；58vh 让宽而矮的窗口里封面不顶满高度
-        max-width: min(58vh, 720px);
+        width: var(--fullscreen-player-cover);
     }
 
     &__right {
-        max-width: 864px; // 歌名、标签、歌词和评论共用的右栏上限，评论每行约 50 字
+        flex: none;
+        // 上限 864：歌名、标签、歌词和评论共用，评论每行约 50 字
+        width: var(--fullscreen-player-right);
     }
 
     &__song-title {
         font-size: calc(var(--text-display-lg-size) + 2 * var(--fullscreen-player-step));
     }
 
-    // ── 标签栏 ──
+    // ── 标签栏：左边「歌词 | 评论」标签，右端歌词工具（选择 / 翻译 / 音译 / 设置） ──
 
-    &__tabs {
+    &__tab-row {
         flex-shrink: 0;
         display: flex;
-        align-items: stretch;
+        align-items: center;
+        justify-content: space-between;
         gap: var(--space-4);
         height: 44px;
         margin-bottom: var(--space-2);
         border-bottom: 1px solid var(--color-border-default);
+    }
+
+    &__tabs {
+        display: flex;
+        align-self: stretch; // 下划线压在标签栏底边上
+        align-items: stretch;
+        gap: var(--space-4);
     }
 
     &__tab {
@@ -106,7 +166,7 @@
         height: 100%;
     }
 
-    &__settings-anchor[hidden] {
+    &__lyric-tools[hidden] {
         display: none;
     }
 
