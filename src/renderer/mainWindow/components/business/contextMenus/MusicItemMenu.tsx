@@ -17,10 +17,9 @@ import { PLAY_QUEUE_PLAYLIST_ID, DOWNLOADED_PLAYLIST_ID } from '@infra/playlist/
 import {
     Type,
     Fingerprint,
-    User,
+    UserRound,
     Disc3,
-    ListEnd,
-    ListPlus,
+    FolderPlus,
     ListX,
     Trash2,
     Download,
@@ -28,6 +27,7 @@ import {
     PenLine,
     Info,
 } from 'lucide-react';
+import { PlayNext } from '@renderer/common/icons';
 
 export interface MusicItemMenuContext {
     /** 单曲或多选的歌曲列表 */
@@ -87,7 +87,7 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
 
         entries.push({
             id: 'info-artist',
-            icon: <User />,
+            icon: <UserRound />,
             label: `${i18n.t('media.artist')}: ${singleItem.artist || i18n.t('media.unknown_artist')}`,
             onClick: () => {
                 copyToClipboard(singleItem.artist || '');
@@ -111,7 +111,7 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
     // ── 下一首播放 ──
     entries.push({
         id: 'play-next',
-        icon: <ListEnd />,
+        icon: <PlayNext />,
         label: i18n.t('playback.next_play'),
         onClick: () => {
             if (trackPlayer.addNext(items)) {
@@ -123,7 +123,7 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
     // ── 添加到歌单 ──
     entries.push({
         id: 'add-to-sheet',
-        icon: <ListPlus />,
+        icon: <FolderPlus />,
         label: i18n.t('playlist.add_to_sheet_menu'),
         onClick: () => {
             showModal('AddMusicToPlaylistModal', { musicItems: items });
@@ -139,7 +139,7 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
     ) {
         entries.push({
             id: 'remove-from-sheet',
-            icon: <Trash2 />,
+            icon: <ListX />,
             label: i18n.t('playlist.remove_from_sheet'),
             danger: true,
             onClick: () => {
@@ -152,7 +152,7 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
     if (playlistId === PLAY_QUEUE_PLAYLIST_ID) {
         entries.push({
             id: 'remove-from-queue',
-            icon: <Trash2 />,
+            icon: <ListX />,
             label: i18n.t('playback.remove_from_queue'),
             danger: true,
             onClick: () => {
@@ -165,7 +165,7 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
     if (playlistId === RECENTLY_PLAYED_ID) {
         entries.push({
             id: 'remove-from-recently-played',
-            icon: <Trash2 />,
+            icon: <ListX />,
             label: i18n.t('history.remove'),
             danger: true,
             onClick: () => {

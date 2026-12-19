@@ -1,4 +1,4 @@
-import { ListEnd } from 'lucide-react';
+import { ListPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { IMusicItemSlim } from '@appTypes/infra/playlist';
 import { addToQueue } from '@renderer/mainWindow/core/addToQueue';
@@ -21,7 +21,7 @@ export function AddToQueueButton({ musicItems }: AddToQueueButtonProps) {
         <Button
             variant="secondary"
             size="md"
-            icon={<ListEnd size={16} />}
+            icon={<ListPlus size={16} />}
             disabled={musicItems.length === 0}
             onClick={() => addToQueue(musicItems)}
         >

@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
 - 调整了音译歌词按钮的图标
+- 调整了下一首播放、添加到歌单、移除等操作的图标
 - 优化了 macOS 菜单栏图标，跟随系统的浅色和深色外观（[#496](https://github.com/maotoumao/MusicFreeDesktop/issues/496)）
 - macOS 主窗口改用左上角的系统红绿灯按钮，绿灯可进入全屏
 - macOS 上关闭主窗口只会将其隐藏，不再提供「关闭按钮行为」设置
@@ -74,6 +75,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - Update notes show category tags on the left and leave more space between entries.
 - New icon for the romanization lyrics button
+- New icons for play next, add to playlist and remove actions
 - The macOS menu bar icon now follows the light and dark system appearance ([#496](https://github.com/maotoumao/MusicFreeDesktop/issues/496)).
 - The main window now uses macOS traffic light buttons, including the green full-screen button.
 - On macOS, closing the main window now always hides it. The close button setting is gone.
