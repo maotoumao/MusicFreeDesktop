@@ -77,7 +77,7 @@ export async function detectAudioExtByMagic(filePath: string): Promise<string | 
 }
 
 /** 按文件内容识别音频格式对应的扩展名；无法识别时返回 null */
-export async function detectAudioExt(filePath: string): Promise<string | null> {
+async function detectAudioExt(filePath: string): Promise<string | null> {
     try {
         const { parseFile } = await import('music-metadata');
         const { format } = await parseFile(filePath, { skipCovers: true, duration: false });

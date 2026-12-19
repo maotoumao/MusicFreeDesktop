@@ -112,8 +112,8 @@ class DownloadManager {
     private queries!: IQueries;
     /** 下载完成时的原子事务 */
     private completeTransaction!: Database.Transaction;
-    /** 取消启动后的已下载文件后台巡检 */
-    private cancelVerifyDownloaded: (() => void) | null = null;
+    /** 取消启动后的已下载文件巡检 */
+    private stopVerify?: () => void;
 
     /** 节流广播进度（200ms） */
     private broadcastProgress: IThrottledFunction<() => void> = throttle(() => {
@@ -169,14 +169,7 @@ class DownloadManager {
         // 启动时恢复未完成的任务为 paused 状态
         this.recoverTasks();
 
-        // 启动后空闲时一次性巡检已下载文件是否失效
-        this.cancelVerifyDownloaded = scheduleVerifyDownloaded({
-            getAllDownloaded: () => this.mediaMeta.getAllDownloaded(),
-            getDownloadData: (platform, musicId) =>
-                this.mediaMeta.getDownloadData(platform, musicId),
-            removeDownload: (platform, musicId) => this.removeDownload(platform, musicId, false),
-        });
-
+        this.stopVerify = scheduleVerifyDownloaded(this.mediaMeta, this.removeDownload.bind(this));
         this.isSetup = true;
     }
 
@@ -186,8 +179,7 @@ class DownloadManager {
      */
     public async dispose(): Promise<void> {
         this.disposed = true;
-        this.cancelVerifyDownloaded?.();
-        this.cancelVerifyDownloaded = null;
+        this.stopVerify?.();
         this.broadcastProgress.cancel();
 
         // 暂停所有活跃任务

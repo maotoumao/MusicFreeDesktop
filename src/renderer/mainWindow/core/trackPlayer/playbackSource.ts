@@ -1,10 +1,14 @@
 /**
  * 播放取音源的装配：插件 getMediaSource（原歌曲走 sourceCache）+ 「播放失败时尝试更换音源」（见 similarSource）
+ * + 本地已下载文件出错时回退在线（见 localDownloadFallback）
  */
 import type { IGetMediaSourceParams, IGetMediaSourceResult } from '@appTypes/infra/pluginManager';
 import { isSameMedia } from '@common/mediaKey';
 import appConfig from '@infra/appConfig/renderer';
+import downloadManager from '@infra/downloadManager/renderer';
+import fsUtil from '@infra/fsUtil/renderer';
 import pluginManager from '@infra/pluginManager/renderer';
+import { LocalDownloadFallback } from './localDownloadFallback';
 import {
     fetchWithSimilarFallback,
     SimilarRetryGuard,
@@ -48,3 +52,11 @@ export function fetchPlaybackSource(
 
 /** 播放出错后用相似歌重试的守门（每次加载最多一次，重试进行中忽略重复报错） */
 export const similarRetry = new SimilarRetryGuard(deps.isEnabled);
+
+/** 本地已下载文件播放出错时回退在线（见 localDownloadFallback） */
+export const localFallback = new LocalDownloadFallback({
+    getDownloaded: (item) => downloadManager.isDownloaded(item),
+    toFileUrl: (filePath) => fsUtil.addFileScheme(filePath),
+    isFile: (filePath) => fsUtil.isFile(filePath),
+    removeRecord: (platform, musicId) => downloadManager.removeDownload(platform, musicId, false),
+});

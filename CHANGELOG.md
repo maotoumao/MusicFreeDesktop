@@ -37,7 +37,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Linux 上窗口按钮的数量和左右位置跟随桌面环境设置
 - 播放详情页的按钮集中到了底部，顺序和主窗口的播放栏一致
 - 优化了设置页布局，大窗口下文字和开关离得更近，说明文字也能换行了
-- 启动后在后台自动清理本地文件已删除的下载记录
+- 启动后会在后台清理本地文件已被删除的下载记录
 
 ### 修复
 
@@ -48,8 +48,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 修复安全问题：Win7 版和 macOS 旧版的动态主题可以访问本机文件
 - 修复 macOS 上启动时弹出报错的问题（[#499](https://github.com/maotoumao/MusicFreeDesktop/issues/499)）
 - 修复断点续传的下载可能保存成损坏文件的问题（[#501](https://github.com/maotoumao/MusicFreeDesktop/issues/501)）
-- 修复已下载文件播放失败时直接跳歌、不重置下载状态的问题
-- 修复部分分片音频下载后被保存为损坏 MP3 的问题
+- 修复部分已下载歌曲播放失败时直接跳到下一首的问题
+- 修复部分歌曲下载后无法播放的问题
 
 ### 开发者
 
@@ -85,7 +85,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - On Linux, the number and position of window buttons now follow your desktop settings.
 - Controls on the player details page now sit at the bottom in the same order as on the player bar.
 - Settings labels and switches sit closer together in wide windows, and descriptions can wrap.
-- Automatically clean up download records whose local files were deleted after startup.
+- Download records for deleted files are cleaned up in the background after launch.
 
 ### Fixed
 
@@ -96,8 +96,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Security issue: dynamic themes could access local files on the Win7 and legacy macOS builds.
 - On macOS, an error message appeared at launch ([#499](https://github.com/maotoumao/MusicFreeDesktop/issues/499)).
 - Resumed downloads could be saved as corrupted files ([#501](https://github.com/maotoumao/MusicFreeDesktop/issues/501)).
-- Failed local downloads skipped to the next track instead of resetting status and playing online.
-- Some segmented audio downloads were saved as corrupted MP3 files.
+- Some downloaded songs skipped to the next track when local playback failed.
+- Some downloaded songs couldn't be played.
 
 ### Developers
 
