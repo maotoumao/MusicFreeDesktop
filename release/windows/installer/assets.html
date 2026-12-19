@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  MusicFree 安装器位图源文件。每个 [data-sprite] 元素按 1x 尺寸布局，
+  用 Chromium 以 deviceScaleFactor = 1 / 1.25 / 1.5 / 1.75 / 2 逐个元素截图，
+  输出为 <sprite>-<百分比>.png（例如 bg-150.png）。底色一律是窗口底色 #121212（不透明），
+  所以 Inno 里不依赖 PNG 透明混合。
+-->
+<style>
+  body { margin: 0; padding: 20px; background: #444; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  [data-sprite] { position: relative; overflow: hidden; background: #121212; flex: none; }
+  .bg { width: 640px; height: 420px; }
+  .ambient { position: absolute; inset: 0; background: radial-gradient(180px 180px at 250px 30px, rgba(52,211,153,0.10), transparent 70%); }
+  .vinyl { position: absolute; width: 360px; height: 360px; left: -110px; top: 30px; border-radius: 50%;
+    background:
+      radial-gradient(circle, transparent 0 98px, rgba(0,0,0,0.55) 98px 99.5px, transparent 99.5px 122px, rgba(0,0,0,0.5) 122px 123.5px, transparent 123.5px 147px, rgba(0,0,0,0.5) 147px 148.5px, transparent 148.5px),
+      repeating-radial-gradient(circle, rgba(255,255,255,0) 0 1.6px, rgba(255,255,255,0.02) 1.6px 2.4px),
+      conic-gradient(from 0deg, #0e0f10 0deg, #0e0f10 290deg, #26292b 315deg, #0e0f10 340deg, #0e0f10 360deg),
+      #0e0f10;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.10); }
+  .vinyl::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0deg 115deg, rgba(58,61,64,0.18) 135deg, transparent 155deg 295deg, rgba(58,61,64,0.18) 315deg, transparent 335deg); }
+  .vlabel { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; overflow: hidden; z-index: 1;
+    background: radial-gradient(circle at 42% 35%, #2a2d2e, #151617 70%); box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 0 0 5px #0b0c0c, 0 0 0 6px rgba(255,255,255,0.05); }
+  .vlabel img { width: 104%; height: 104%; margin: -2% 0 0 -2%; display: block; mix-blend-mode: lighten; }
+  .dim .vinyl, .dim .ambient { filter: brightness(.55); }
+
+  .btn { border-radius: 8px; position: absolute; inset: 0; }
+  .p296 { width: 296px; height: 44px; } .p143 { width: 143px; height: 44px; }
+  .brand { background: #34d399; } .brand.h { background: #4fdeaa; }
+  .second { background: #292b2b; box-shadow: inset 0 0 0 1px #383b3a; } .second.h { background: #333636; box-shadow: inset 0 0 0 1px #444847; }
+  .change { width: 64px; height: 36px; } .change .btn { border-radius: 6px; }
+  .input { width: 224px; height: 36px; } .input .btn { border-radius: 6px; background: #1b1d1d; box-shadow: inset 0 0 0 1px #393d3b; }
+  .check { width: 16px; height: 16px; } .check .btn { border-radius: 4px; box-shadow: inset 0 0 0 1.5px #929895; }
+  .check.on .btn { background: #34d399; box-shadow: none; }
+  .check svg { position: absolute; inset: 0; width: 16px; height: 16px; }
+  .cap { width: 46px; height: 32px; } .cap svg { position: absolute; left: 18px; top: 11px; width: 10px; height: 10px; }
+  .cap.h .btn { border-radius: 0; background: #242424; } .cap.close.h .btn { background: #c42b1c; }
+  .track { width: 296px; height: 6px; } .track .btn { border-radius: 3px; background: #303433; } .track.fill .btn { background: #34d399; }
+  .card { width: 296px; height: 108px; } .card .btn { border-radius: 8px; background: #1e2220; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+  .card .qr { position: absolute; left: 9px; top: 9px; width: 90px; height: 90px; border-radius: 4px; background: #fff url(qr.png) center / 74px 74px no-repeat; }
+</style>
+</head>
+<body>
+  <div data-sprite="bg" class="bg"><div class="ambient"></div><div class="vinyl"><div class="vlabel"><img src="../../../res/logo.png"></div></div></div>
+  <div data-sprite="bg-dim" class="bg dim"><div class="ambient"></div><div class="vinyl"><div class="vlabel"><img src="../../../res/logo.png"></div></div></div>
+  <div data-sprite="btn-wide" class="p296"><div class="btn brand"></div></div>
+  <div data-sprite="btn-wide-hover" class="p296"><div class="btn brand h"></div></div>
+  <div data-sprite="btn-half" class="p143"><div class="btn brand"></div></div>
+  <div data-sprite="btn-half-hover" class="p143"><div class="btn brand h"></div></div>
+  <div data-sprite="btn-half-second" class="p143"><div class="btn second"></div></div>
+  <div data-sprite="btn-half-second-hover" class="p143"><div class="btn second h"></div></div>
+  <div data-sprite="btn-change" class="change"><div class="btn second"></div></div>
+  <div data-sprite="btn-change-hover" class="change"><div class="btn second h"></div></div>
+  <div data-sprite="input" class="input"><div class="btn"></div></div>
+  <div data-sprite="check-off" class="check"><div class="btn"></div></div>
+  <div data-sprite="check-on" class="check on"><div class="btn"></div><svg viewBox="0 0 16 16" fill="none" stroke="#04281b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.3l2.6 2.5L12 5.4"/></svg></div>
+  <div data-sprite="cap-min" class="cap"><div class="btn"></div><svg viewBox="0 0 10 10"><path d="M0 5.5h10" stroke="rgba(255,255,255,0.62)" stroke-width="1"/></svg></div>
+  <div data-sprite="cap-min-hover" class="cap h"><div class="btn"></div><svg viewBox="0 0 10 10"><path d="M0 5.5h10" stroke="rgba(255,255,255,0.9)" stroke-width="1"/></svg></div>
+  <div data-sprite="cap-close" class="cap close"><div class="btn"></div><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="rgba(255,255,255,0.62)" stroke-width="1"/></svg></div>
+  <div data-sprite="cap-close-hover" class="cap close h"><div class="btn"></div><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="#fff" stroke-width="1"/></svg></div>
+  <div data-sprite="track" class="track"><div class="btn"></div></div>
+  <div data-sprite="track-fill" class="track fill"><div class="btn"></div></div>
+  <div data-sprite="card-wechat" class="card"><div class="btn"></div><div class="qr"></div></div>
+</body>
+</html>

@@ -38,6 +38,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 播放详情页的按钮集中到了底部，顺序和主窗口的播放栏一致
 - 优化了设置页布局，大窗口下文字和开关离得更近，说明文字也能换行了
 - 启动后会在后台清理本地文件已被删除的下载记录
+- 重新设计了 Windows 安装界面（Win7/8 版除外）
 
 ### 修复
 
@@ -60,6 +61,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 插件协议与 Android 对齐：`MediaSource` 新增可选字段 `loudness`（积分响度 LUFS，接收 −70～0）和 `peak`（峰值 dBFS，接收 −60～+6），越界或非有限数按未知处理，目前只校验并随播放和下载的解析结果透传；补齐 `size` / `maxAge` 字段，`getMediaSource` 结果按协议字段规整、保留插件直接返回的 `userAgent`；支持歌曲内嵌音源 `source[quality]`；播放解析按 `maxAge` 缓存 URL（没给时回退插件级 `cacheControl`，默认 10 分钟）；取源加单次 10 秒、整次 20 秒超时，下载只选 http(s) 直链。
 - 官网的更新日志页改为构建时读取本仓库 changelog；master 上的 changelog 有变化或发布正式版后，自动通知官网重新部署，正式版还会把插件文档里本端的「待发布」标注换成版本号。
 - 手动运行 Build Desktop 时支持只构建一个平台自测，发布仍需全平台构建。
+- Windows 安装包改用 Inno Setup 7.1.1 编译：CI 通过本地组合操作 `.github/actions/setup-inno` 下载官方安装程序并校验 SHA-256，繁体中文改用官方翻译，「添加或删除程序」里的名称改为「MusicFree 版本号」。新安装界面是无边框自绘窗口（`release/windows/installer`），位图按 100%～200% 五档缩放预渲染，源文件为 `assets.html`；Win7/8 版用 `/DLegacyWizard` 编译，保留原生向导。
 
 ### Added
 
@@ -87,6 +89,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Controls on the player details page now sit at the bottom in the same order as on the player bar.
 - Settings labels and switches sit closer together in wide windows, and descriptions can wrap.
 - Download records for deleted files are cleaned up in the background after launch.
+- A redesigned Windows installer (except the Windows 7/8 build).
 
 ### Fixed
 
@@ -109,6 +112,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Plugin protocol aligned with Android: `MediaSource` gains optional `loudness` (integrated LUFS, accepted −70 to 0) and `peak` (dBFS, accepted −60 to +6); out-of-range or non-finite values count as unknown, and for now they are only validated and carried through playback and download sources. Also adds `size` / `maxAge`, normalizes `getMediaSource` results to the protocol fields while keeping a plugin-supplied `userAgent`, supports embedded `source[quality]` on music items, and caches playback URLs by `maxAge` (falling back to the plugin-level `cacheControl`, 10 minutes by default). Source resolving now times out at 10 s per call and 20 s overall, and downloads only pick http(s) direct links.
 - The website changelog page is now built from this repo's changelog. Changelog changes on master and stable releases notify the site to redeploy; a stable release also turns this platform's "unreleased" badges in the plugin docs into the version number.
 - Manual Build Desktop runs can target a single platform for testing. Releases still require all platforms.
+- Windows installers are now built with Inno Setup 7.1.1. CI uses the local composite action `.github/actions/setup-inno` to download the official installer and verify its SHA-256. Traditional Chinese uses the official translation, and the Add/Remove Programs entry is now named "MusicFree <version>". The new installer UI is a borderless custom-drawn window (`release/windows/installer`) with bitmaps pre-rendered at five scales from 100% to 200% from `assets.html`; the Windows 7/8 build compiles with `/DLegacyWizard` and keeps the native wizard.
 
 ---
 

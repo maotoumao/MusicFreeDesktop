@@ -1,0 +1,17 @@
+name: Setup Inno Setup
+description: 下载官方 Inno Setup 7.1.1，校验 sha256 后装到临时目录，把 ISCC.exe 路径写进 ISCC 环境变量
+runs:
+    using: composite
+    steps:
+        - shell: pwsh
+          run: |
+              $installer = Join-Path $env:RUNNER_TEMP "innosetup-7.1.1-x64.exe"
+              $dir = Join-Path $env:RUNNER_TEMP "InnoSetup7"
+              Invoke-WebRequest -Uri "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe" -OutFile $installer
+              # 与官方 Release 页公布的 digest 一致
+              $hash = (Get-FileHash $installer -Algorithm SHA256).Hash
+              if ($hash -ne "8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0") { throw "Inno Setup installer hash mismatch: $hash" }
+              Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/CURRENTUSER", "/DIR=`"$dir`"" -Wait
+              $iscc = Join-Path $dir "ISCC.exe"
+              if (-not (Test-Path $iscc)) { throw "ISCC.exe not found in $dir" }
+              "ISCC=$iscc" >> $env:GITHUB_ENV
