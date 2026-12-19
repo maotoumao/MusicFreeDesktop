@@ -32,6 +32,7 @@ Release New Version（输入版本号；仅仓库拥有者，不审批）
   直接构建 master 最新提交。tag 已存在（版本已发布）时拒绝。
 - 想先冒烟测试再发：手动运行 Build，测过后手动运行 Publish Release 并填它的 run_id，发布的就是测过的那份产物。
   这条路不改 changelog 和版本号，要先自己在 master 上改好。
+- 桌面版手动运行 Build 时可以在 platform 里只选一个平台，只打这个平台的包自测；这样的构建 Publish Release 会拒收，要发布须重新跑全部平台。
 
 Sync R2 也可以从 master 手动运行并填 tag：补传 / 重传某个已公开的版本。它不收草稿，
 草稿要先在网页上发布，再从 master 手动运行 Sync R2。Sync R2 不再响应 `release: published`；
@@ -176,7 +177,7 @@ Build、Publish Release、Sync R2 的 shell 正则与脚本的 `versionFromTag` 
 ## 读取方
 
 新增 kind（文件名模式）时，官网下载页要先上线识别它的版本：下载页逐个校验 `files`，不认识的文件名会让整份清单作废、退回 GitHub 兜底。
-Build 每次都会产出全部安装包，所以第一个带新安装包的预发布同步到 R2 时就会触发，不用等正式版。
+用于发布的 Build 都会产出全部安装包，所以第一个带新安装包的预发布同步到 R2 时就会触发，不用等正式版。
 
 - 官网下载页在浏览器里读 `https://dl.catcat.work/musicfree/<product>/latest.json`（R2 已为 `https://musicfree.catcat.work` 配 CORS）；读不到时改读 GitHub API 的 latest release，再不行给 Releases 页链接。
 - App 的更新检查读仓库 master 上的 `release/version.json`（经 raw / jsDelivr 等镜像）。字段：
