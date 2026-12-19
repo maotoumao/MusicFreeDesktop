@@ -26,7 +26,7 @@ import { setupLyricClock } from './lyricClock';
 import type { ICurrentLyric, IPlayOptions, IResolveSourceOptions } from './types';
 import { isHigherQuality, resolveSourcePreferLocal } from './resolveSourcePreferLocal';
 import { sourceCache } from './sourceCache';
-import { fetchPlaybackSource, similarRetry } from './playbackSource';
+import { fetchPlaybackSource, localFallback, similarRetry } from './playbackSource';
 import {
     store,
     currentMusicAtom,
@@ -197,6 +197,7 @@ class TrackPlayer {
                 });
 
                 if (result?.url && this.isCurrentMusic(savedMusic)) {
+                    localFallback.mark(this.loadSeq, result.url, musicItem);
                     this.audioController.setTrackSource(result, musicItem);
                     this.audioController.seekTo(savedProgress);
                     store.set(qualityAtom, result.quality!);
@@ -320,6 +321,7 @@ class TrackPlayer {
             if (!result?.url) throw new Error('No media source');
 
             // 播放
+            localFallback.mark(seq, result.url, musicItem);
             store.set(qualityAtom, result.quality ?? quality);
             this.audioController.setTrackSource(result, musicItem);
             this.audioController.play();
@@ -510,6 +512,7 @@ class TrackPlayer {
                 // 换源前读取：等待期间用户可能暂停、拖动进度，降级下载中的指令也在此读出
                 const position = this.audioController.position;
                 const shouldPlay = this.audioController.isPlayRequested;
+                localFallback.mark(seq, result.url, musicItem);
                 this.audioController.setTrackSource(result, musicItem);
                 this.audioController.seekTo(position);
                 if (shouldPlay) this.audioController.play();
@@ -630,6 +633,9 @@ class TrackPlayer {
 
         this.audioController.on('error', (_reason, _detail) => {
             const music = this.playQueue.getCurrentMusic();
+            const at = this.audioController.position;
+            const fallback = () => this.resumeFromTruncation(at, { skipLocal: true }); // 本地下载文件坏了：从出错处在线重播
+            if (localFallback.handle(music, this.loadSeq, fallback)) return;
             const retry = () => this.resumeFromTruncation(0, { similarOnly: true }); // 换相似歌重播
             if (!similarRetry.handle(music, this.loadSeq, retry))
                 this.handlePlayError(music, _detail);
@@ -737,6 +743,7 @@ class TrackPlayer {
 
         store.set(playerStateAtom, PlayerState.Buffering);
         const seq = this.loadSeq;
+        const afterError = opts?.similarOnly || opts?.skipLocal;
         try {
             const fullItem = await playlistManager.getRawMusicItem(target.platform, target.id);
             const musicItem = fullItem ?? (target as IMusic.IMusicItem);
@@ -747,7 +754,8 @@ class TrackPlayer {
             if (!result?.url) throw new Error('No media source');
 
             // 出错后的换源按此刻的播放意图（出错前没在播、换源期间暂停了都不开播）；截断续播照旧开播
-            const shouldPlay = !opts?.similarOnly || this.audioController.isPlayRequested;
+            const shouldPlay = !afterError || this.audioController.isPlayRequested;
+            localFallback.mark(seq, result.url, musicItem);
             this.audioController.setTrackSource(result, musicItem);
             this.audioController.seekTo(seekTime);
             if (shouldPlay) this.audioController.play();
@@ -756,7 +764,7 @@ class TrackPlayer {
         } catch (e) {
             if (seq !== this.loadSeq) return;
             // 换源也失败、此刻又没要求播放（暂停了或本来没在播）：停在这首，不按「播放失败时」跳歌开播
-            if (opts?.similarOnly && !this.audioController.isPlayRequested) {
+            if (afterError && !this.audioController.isPlayRequested) {
                 store.set(playerStateAtom, this.audioController.playerState);
             } else await this.handlePlayError(target, e);
         }
@@ -815,15 +823,9 @@ class TrackPlayer {
         // 指定了目标音质时，仅在音质匹配时使用本地文件
         if (targetQuality && downloaded.quality !== targetQuality) return null;
 
-        // 校验文件是否仍存在（用户可能手动删除）
+        // 校验文件是否仍存在（用户可能手动删除，或外接盘没挂上）
         const exists = await fsUtil.isFile(downloaded.path);
-        if (!exists) {
-            // 文件已被外部删除，清理下载记录（不删文件，因为已不存在）
-            downloadManager
-                .removeDownload(musicItem.platform, String(musicItem.id), false)
-                .catch(() => {});
-            return null;
-        }
+        if (!exists) return null; // 记录留给启动巡检清：盘没挂上（空挂载点）时这里分辨不了
 
         return {
             url: fsUtil.addFileScheme(downloaded.path),
@@ -851,6 +853,7 @@ class TrackPlayer {
         return resolveSourcePreferLocal({
             quality,
             requireQualityMatch: opts?.requireQualityMatch,
+            skipLocal: opts?.skipLocal,
             acceptLocalFallback: opts?.acceptLocalFallback,
             tryLocal: (targetQuality) => this.tryLocalSource(musicItem, targetQuality),
             fetchFromPlugin: () =>

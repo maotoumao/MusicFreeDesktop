@@ -13,12 +13,23 @@
 export async function resolveSourcePreferLocal(params: {
     quality: IMusic.IQualityKey;
     requireQualityMatch?: boolean;
+    /** 跳过本地已下载文件，直接从插件获取在线音源 */
+    skipLocal?: boolean;
     /** 切换音质失败时是否改用这个本地文件；不传时不回退 */
     acceptLocalFallback?: (local: IPlugin.IMediaSourceResult) => boolean;
     tryLocal: (targetQuality?: IMusic.IQualityKey) => Promise<IPlugin.IMediaSourceResult | null>;
     fetchFromPlugin: () => Promise<IPlugin.IMediaSourceResult | null>;
 }): Promise<IPlugin.IMediaSourceResult | null> {
-    const { quality, requireQualityMatch, acceptLocalFallback, tryLocal, fetchFromPlugin } = params;
+    const {
+        quality,
+        requireQualityMatch,
+        skipLocal,
+        acceptLocalFallback,
+        tryLocal,
+        fetchFromPlugin,
+    } = params;
+
+    if (skipLocal) return fetchFromPlugin();
 
     const local = await tryLocal(requireQualityMatch ? quality : undefined);
     if (local) return local;
