@@ -4,7 +4,7 @@ import { showToast } from '../../ui/Toast';
 import playlistManager from '@infra/playlist/renderer';
 import i18n from '@infra/i18n/renderer';
 import { addToQueue } from '@renderer/mainWindow/core/addToQueue';
-import { ListEnd, Pencil, Trash2 } from 'lucide-react';
+import { ListPlus, Pencil, Trash2 } from 'lucide-react';
 
 export interface LocalPlaylistMenuContext {
     sheetId: string;
@@ -23,7 +23,7 @@ export function LocalPlaylistMenu(ctx: LocalPlaylistMenuContext): ContextMenuEnt
     return [
         {
             id: 'add-to-queue',
-            icon: <ListEnd />,
+            icon: <ListPlus />,
             label: i18n.t('playback.add_to_queue'),
             onClick() {
                 playlistManager.getPlaylistMusicList(playlistId).then(

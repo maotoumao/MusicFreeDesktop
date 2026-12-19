@@ -61,3 +61,13 @@ export const Romanization = createLucideIcon('Romanization', [
         },
     ],
 ]);
+
+// ─── PlayNext ───────────────────────────────────────────────────────────────
+// 下一首播放图标：音符 + 向前箭头，表达"这首歌接下来播"。
+// 与 Android 端 src/assets/icons/play-next.svg 同一份路径，改时两端一起改。
+export const PlayNext = createLucideIcon('PlayNext', [
+    ['circle', { cx: '6.5', cy: '17', r: '3.5', key: 'play-next-note-head' }],
+    ['path', { d: 'M10 17V3l5 3.5', key: 'play-next-note-stem' }],
+    ['path', { d: 'M14 14h7.5', key: 'play-next-arrow-shaft' }],
+    ['path', { d: 'm18 10.5 3.5 3.5-3.5 3.5', key: 'play-next-arrow-head' }],
+]);

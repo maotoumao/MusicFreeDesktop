@@ -12,7 +12,7 @@
 
 import { memo, useEffect } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
-import { SkipBack, SkipForward, Play, Pause, ListPlus, ListMusic } from 'lucide-react';
+import { SkipBack, SkipForward, Play, Pause, FolderPlus, ListMusic } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DesktopLyric } from '@renderer/common/icons';
 import { cn } from '@common/cn';
@@ -129,7 +129,7 @@ const PlaybackControls = memo(function PlaybackControls() {
                                     })
                                 }
                             >
-                                <ListPlus size={15} />
+                                <FolderPlus size={15} />
                             </button>
                             <div className="l-player-bar__divider" />
                             <FullscreenTime />
