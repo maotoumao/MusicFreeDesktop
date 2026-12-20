@@ -1,6 +1,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
@@ -158,25 +159,29 @@ describe('packStore', () => {
         await store.deletePack('pack.i');
     });
 
-    it('包目录读不出：暂停删 ir，只清临时文件', async () => {
+    it('包目录读不出：暂停删 ir，只清临时文件', async (t) => {
         const ir = wav(14);
         await install('pack.k', [ir]);
+        // 断言失败也要删包，否则残留的 pack.k 会让后面的用例跟着失败
+        t.after(() => store.deletePack('pack.k'));
         const stray = path.join(store.irDir, `${'f'.repeat(40)}.wav`);
         const tmpFile = path.join(store.irDir, `x.wav.tmp-${crypto.randomUUID()}`);
         fs.writeFileSync(stray, 'x');
         fs.writeFileSync(tmpFile, 'x');
-        fs.chmodSync(store.packsDir, 0o000);
-        try {
-            await store.cleanupFx();
-        } finally {
-            fs.chmodSync(store.packsDir, 0o755);
-        }
+        // 直接让读包目录报 EACCES：chmod 在 Windows 上挡不住读目录，root 下也挡不住
+        const readdir = fsp.readdir;
+        const denied = t.mock.method(fsp, 'readdir', function (this: unknown, ...args: unknown[]) {
+            return args[0] === store.packsDir
+                ? Promise.reject(Object.assign(new Error('EACCES'), { code: 'EACCES' }))
+                : Reflect.apply(readdir, this, args);
+        });
+        await store.cleanupFx();
+        denied.mock.restore();
         assert.equal(irExists(ir), true);
         assert.equal(fs.existsSync(stray), true);
         assert.equal(fs.existsSync(tmpFile), false);
         await store.cleanupFx();
         assert.equal(fs.existsSync(stray), false);
-        await store.deletePack('pack.k');
     });
 
     it('引用表缺失或损坏：核对不通过，且暂停删 ir；重建后恢复清理', async () => {
