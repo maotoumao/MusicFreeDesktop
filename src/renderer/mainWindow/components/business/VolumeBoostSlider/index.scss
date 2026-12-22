@@ -1,0 +1,28 @@
+// VolumeBoostSlider — 名称 + 滑块 + 当前值，一行排开；高度和左右内边距由使用处给
+
+.volume-boost-slider {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+
+    &__label {
+        flex-shrink: 0;
+        font-size: var(--text-body-size);
+        color: var(--color-text-primary);
+    }
+
+    &__bar {
+        flex: 1;
+        min-width: 0;
+    }
+
+    // 定宽，读数变化时滑块不跟着伸缩
+    &__value {
+        flex-shrink: 0;
+        width: 48px;
+        font-size: var(--text-caption-size);
+        color: var(--color-text-secondary);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+}

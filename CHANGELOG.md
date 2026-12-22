@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ---
 
+## Unreleased
+
+### 新增
+
+- 支持在音效设置里调高音量（[#780](https://github.com/maotoumao/MusicFree/discussions/780)）
+
+### Added
+
+- You can now boost the volume in Sound Effects ([#780](https://github.com/maotoumao/MusicFree/discussions/780))
+
 ## 1.0.2 - 2026-12-20
 
 ### 新增

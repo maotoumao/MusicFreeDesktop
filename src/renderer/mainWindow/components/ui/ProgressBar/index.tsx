@@ -66,16 +66,19 @@ const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(
     ) => {
         const trackRef = useRef<HTMLDivElement>(null);
         const draggingRef = useRef(false);
+        const lastValueRef = useRef(0);
 
         const clamp = (v: number) => Math.max(0, Math.min(100, v));
         const safeValue = clamp(value);
         const safeBuffered = clamp(buffered);
 
         const getValueFromEvent = useCallback((clientX: number): number => {
-            if (!trackRef.current) return 0;
+            // 拖动中被卸载（如 Esc 关掉所在面板）：量不到位置，保持最后的值
+            if (!trackRef.current) return lastValueRef.current;
             const rect = trackRef.current.getBoundingClientRect();
             const pct = ((clientX - rect.left) / rect.width) * 100;
-            return clamp(Math.round(pct));
+            lastValueRef.current = clamp(Math.round(pct));
+            return lastValueRef.current;
         }, []);
 
         const handleMouseDown = useCallback(

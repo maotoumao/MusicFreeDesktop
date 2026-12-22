@@ -1,15 +1,20 @@
 /**
  * AudioEffect — 主窗口音效的业务门面（界面只经这里读写）
  *
- * 状态的真相在 appConfig（`audioEffect.eq / effect / packs`），atoms 是它的反应式镜像；
+ * 状态的真相在 appConfig（`audioEffect.eq / effect / boost / packs`），atoms 是它的反应式镜像；
  * 每次改动：更新 atom →（需要时）落库 → 用共用核心 composeChain 编排成扁平链 → EffectGraph.update。
- * 拖动（均衡滑块、旋钮）只更新 atom 和图，松手时调 commit* 落库。
- * 没有总开关：均衡「原声」+ 音效「无」就是关闭音效。共用余量 −3 dB 由播放器施加在 <audio>.volume 上
+ * 拖动（均衡滑块、旋钮、音量提升）只更新 atom 和图，松手时调 commit* 落库。
+ * 没有总开关：均衡「原声」+ 音效「无」、音量提升为 0 就是关闭音效。共用余量 −3 dB 由播放器施加在 <audio>.volume 上
  *（见 audioController），所以编排时把它当宿主前级增益传入：关态编排出空链（直通），开态 _headroom 只补差值。
  * Web Audio 按需接入：第一次编排出非空链时才接入播放器，此前播放链路完全不变。
  */
 import { getDefaultStore } from 'jotai';
-import { composeChain, isEffectActive, type ComposeState } from '@common/audioEffect/compose';
+import {
+    composeChain,
+    isEffectActive,
+    normalizeVolumeBoost,
+    type ComposeState,
+} from '@common/audioEffect/compose';
 import { SHARED_HEADROOM_DB } from '@common/audioEffect/loudness';
 import { builtinPeakGainDb, isBuiltinEffectId } from '@common/audioEffect/builtins';
 import { builtinEqCurve, builtinEqPreset, isBuiltinPresetId } from '@common/audioEffect/presets';
@@ -33,6 +38,7 @@ import {
     effectAtom,
     engineAtom,
     eqAtom,
+    volumeBoostAtom,
     type IAudioEffectPreset,
     type IAudioEffectSlot,
 } from './store';
@@ -75,10 +81,14 @@ class AudioEffect {
         this.host = deps.host;
         store.set(eqAtom, readEqConfig(appConfig.getConfigByKey('audioEffect.eq')));
         store.set(effectAtom, readEffectConfig(appConfig.getConfigByKey('audioEffect.effect')));
+        store.set(
+            volumeBoostAtom,
+            normalizeVolumeBoost(appConfig.getConfigByKey('audioEffect.boost')),
+        );
         this.library.setup();
         this.dropMissingPresets();
         this.apply();
-        // 选着内置音效：引擎给出清单前编排不出来（均衡是原声时链为空、不会接入），启动时就加载
+        // 选着内置音效：引擎给出清单前编排不出来（均衡是原声、没有音量提升时链为空、不会接入），启动时就加载
         const effectId = store.get(effectAtom).presetId;
         if (effectId && isBuiltinEffectId(effectId)) this.loadEngine().catch(() => {});
     }
@@ -200,6 +210,20 @@ class AudioEffect {
         appConfig.setConfig({ 'audioEffect.effect': toEffectConfig(store.get(effectAtom)) });
     }
 
+    // ─── 音量提升 ───
+
+    /** 拖动音量提升（dB，夹到 VOLUME_BOOST、取整）：实时生效、不落库 */
+    setVolumeBoost(db: number): void {
+        if (!Number.isFinite(db)) return;
+        store.set(volumeBoostAtom, normalizeVolumeBoost(db));
+        this.apply();
+    }
+
+    /** 拖动结束：把音量提升落库 */
+    commitVolumeBoost(): void {
+        appConfig.setConfig({ 'audioEffect.boost': store.get(volumeBoostAtom) });
+    }
+
     // ─── 音效包 ───
 
     /** 导入第一步：校验并暂存，返回摘要（包名 / 作者 / 许可证 / 预设 / 被丢弃的预设 / 是否覆盖 / 错误码） */
@@ -298,6 +322,7 @@ class AudioEffect {
         const state: ComposeState = {
             eq: store.get(eqAtom),
             effect: store.get(effectAtom),
+            volumeBoostDb: store.get(volumeBoostAtom),
         };
         // 内置音效的峰值增益计入增益余量（peakGainDb → maxGainDb → 0）
         const builtins = store.get(engineAtom).builtins;

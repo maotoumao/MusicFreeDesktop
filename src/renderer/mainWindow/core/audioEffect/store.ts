@@ -38,7 +38,7 @@ export const builtinEffectPresetsAtom = atom<IAudioEffectPreset[]>((get) =>
     get(engineAtom).builtins.map(builtinEffectPreset),
 );
 
-/** 当前编排出的链有实际处理（isEffectActive）；均衡「原声」+ 音效「无」时为 false，即音效关闭 */
+/** 当前编排出的链有实际处理（isEffectActive）；均衡「原声」+ 音效「无」、没有音量提升时为 false，即音效关闭 */
 export const activeAtom = atom(false);
 
 /** 均衡器：10 段曲线（拖动中实时更新）、选中的均衡预设、自定义曲线快照 */
@@ -46,6 +46,9 @@ export const eqAtom = atom<IAudioEffectEqConfig>({ gains: GRAPHIC_EQ.freqs.map((
 
 /** 音效槽：选中的音效与各预设的旋钮值 */
 export const effectAtom = atom<IAudioEffectSlot>({ knobs: {} });
+
+/** 音量提升（dB，拖动中实时更新）；与均衡、音效无关，切预设不变 */
+export const volumeBoostAtom = atom(0);
 
 /** 已安装的音效包 */
 export const installedPacksAtom = atom<IInstalledEffectPack[]>([]);

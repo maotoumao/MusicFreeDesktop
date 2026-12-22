@@ -69,6 +69,11 @@
         font-size: var(--text-body-size);
     }
 
+    &__boost {
+        height: var(--size-control-lg);
+        padding: 0 var(--space-3);
+    }
+
     &__row-chevron {
         flex-shrink: 0;
         color: var(--color-text-muted);
