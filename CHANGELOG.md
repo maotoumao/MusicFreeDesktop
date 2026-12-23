@@ -31,14 +31,14 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### 开发者
 
-- 插件改在独立于 App 的 JS 运行时里以严格模式执行。最多有 4 个运行时，共用一个运行时的插件仍会共享全局对象。`require` 未知模块时改为抛错，`WebAssembly`、`SharedArrayBuffer` 等不再提供。
+- 插件改在独立于 App 的 JS 运行时里以严格模式执行。已安装的插件最多分在 4 个运行时里，共用一个运行时的插件仍会共享全局对象。`require` 未知模块时改为抛错，`WebAssembly`、`SharedArrayBuffer` 等不再提供。
 - 插件没有变化时，启动直接读取缓存的插件信息，不再逐个执行插件代码。请勿依赖每次启动都会执行模块顶层代码。
 - `musicfree/storage` 的值统一按字符串保存，已有的非字符串值会转成 JSON 文本。新增 `storage.session`，实例重建时保留，更新插件或重启软件后清空。两种存储都按插件独立。
-- 每个插件各有自己的 axios 实例和 CookieJar。`withCredentials` 默认为 `true`，后续请求会自动带上匹配的 Cookie。
-- axios 默认超时从 15 秒改为 2 秒。超时、连接被拒绝和使用非 HTTP(S) 地址时统一报 `ERR_NETWORK`，具体原因可从 `cause` 读取。
-- `responseType: 'arraybuffer'` 返回 `ArrayBuffer`，不再是 Node 的 `Buffer`。文本响应按 charset 或 BOM 解码，GBK 网页不再乱码。直接调用 `TextDecoder('gbk')` 仍会抛出 `RangeError`。
+- 每个插件各有自己的 axios 实例和 CookieJar。后续请求默认自动带上匹配的 Cookie，自己写了 `Cookie` 请求头时以手写的为准。
+- axios 默认超时从 15 秒改为 2 秒。超时和连接被拒绝时统一报 `ERR_NETWORK`，具体原因可从 `cause` 读取。
+- `responseType: 'arraybuffer'` 返回 `ArrayBuffer`，不再是 Node 的 `Buffer`。文本响应按 charset 或 BOM 解码，GBK 网页不再乱码。直接调用 `TextDecoder('gbk')` 改为抛出 `RangeError`。
 - 插件加载仍限时 10 秒，执行中连续 5 秒无响应会被中断并重建实例。一次启动内卡死两次的插件会被停用到下次启动，插件列表会显示原因。
-- 单次请求最长 120 秒，响应最大 32 MB，方法返回值最大 16 MB。每个主机最多同时请求 5 个，总并发上限为 64。两端差异和完整变更清单见插件开发文档。
+- 单次请求最长 120 秒，响应最大 32 MB，方法返回值按估算最大 16 MB。每个主机最多同时请求 5 个，总并发上限为 64。两端差异和完整变更清单见插件开发文档。
 
 ### Added
 
@@ -59,14 +59,14 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Developers
 
-- Plugins now run in strict mode in JS runtimes separate from the app. There are up to four runtimes. Plugins in the same runtime still share a global object. `require` now throws for unknown modules. `WebAssembly`, `SharedArrayBuffer` and several other globals are no longer available.
+- Plugins now run in strict mode in JS runtimes separate from the app. Installed plugins share up to four runtimes. Plugins in the same runtime still share a global object. `require` now throws for unknown modules. `WebAssembly`, `SharedArrayBuffer` and several other globals are no longer available.
 - Startup reads cached plugin metadata for unchanged plugins without running their code. Plugins should not rely on top-level module code running at every startup.
 - `musicfree/storage` now stores all values as strings. Existing non-string values are converted to JSON text. The new `storage.session` survives instance resets and is cleared when the plugin is updated or the app restarts. Both stores are private to each plugin.
-- Each plugin has its own axios instance and cookie jar. `withCredentials` defaults to `true`, so subsequent requests automatically include matching cookies.
-- The default axios timeout is now 2 seconds, down from 15. Timeouts, refused connections and non-HTTP(S) URLs all produce `ERR_NETWORK`. The underlying error is available in `cause`.
-- `responseType: 'arraybuffer'` now returns an `ArrayBuffer` instead of a Node `Buffer`. Text responses are decoded using the charset or BOM, so GBK pages display correctly. Calling `TextDecoder('gbk')` directly still throws a `RangeError`.
+- Each plugin has its own axios instance and cookie jar. Subsequent requests include matching cookies by default. An explicit `Cookie` header takes precedence.
+- The default axios timeout is now 2 seconds, down from 15. Timeouts and refused connections both produce `ERR_NETWORK`. The underlying error is available in `cause`.
+- `responseType: 'arraybuffer'` now returns an `ArrayBuffer` instead of a Node `Buffer`. Text responses are decoded using the charset or BOM, so GBK pages display correctly. Calling `TextDecoder('gbk')` directly now throws a `RangeError`.
 - The load timeout remains 10 seconds. A plugin that stops responding for 5 seconds is interrupted and its instance is recreated. Two hangs in one session disable the plugin until the app restarts, with the reason shown in the plugin list.
-- Requests are limited to 120 seconds, responses to 32 MB and method return values to 16 MB. Up to 5 requests per host and 64 in total can run concurrently. See the plugin development docs for platform differences and the full list of changes.
+- Requests are limited to 120 seconds, responses to 32 MB and method return values to an estimated 16 MB. Up to 5 requests per host and 64 in total can run concurrently. See the plugin development docs for platform differences and the full list of changes.
 
 ---
 
