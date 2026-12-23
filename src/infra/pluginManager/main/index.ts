@@ -49,7 +49,7 @@ import {
     readProbeCache,
     writePluginCache,
 } from './pluginLoader';
-import { createPluginRuntime } from './pluginRuntime';
+import { createPluginRuntime, withStatus } from './pluginRuntime';
 import { PluginStorage } from './pluginStorage';
 import { methodNormalizers, toInternalMethodName, toPluginSearchType } from './normalizer';
 import type { IAppConfigReader } from '@appTypes/infra/appConfig';
@@ -148,6 +148,7 @@ class PluginManager {
                 const hash = this.resolveSourceRedirectHash(plugin.hash);
                 return this.plugins.get(hash)?.instance.platform;
             },
+            onRefuse: () => this.broadcastPlugins(),
         });
 
         // 加载 meta
@@ -622,7 +623,9 @@ class PluginManager {
 
     /** 获取所有插件的 delegate 列表 */
     private getAllPluginDelegates(): IPlugin.IPluginDelegate[] {
-        return Array.from(this.plugins.values()).map((p) => p.delegate);
+        return [...this.plugins.values()].map(({ delegate, instance }) =>
+            withStatus(delegate, this.runtime.refusalOf(instance.platform)),
+        );
     }
 
     /** 通过 platform 查找插件 */
@@ -758,7 +761,7 @@ class PluginManager {
     /** 更新插件缓存文件（plugins 供 preload 首帧渲染，probes 供下次启动） */
     private updateCache(): void {
         try {
-            writePluginCache(this.cachePath, this.getAllPluginDelegates(), this.plugins.values());
+            writePluginCache(this.cachePath, [...this.plugins.values()]);
         } catch (err) {
             console.error('[PluginManager] Failed to update cache:', err);
         }
@@ -781,7 +784,10 @@ class PluginManager {
     /** 插件列表变更时的统一处理 */
     private onPluginListChanged(): void {
         this.updateCache();
+        this.broadcastPlugins();
+    }
 
+    private broadcastPlugins(): void {
         // 广播到所有渲染进程；meta 一起带上（安装、更新会把 meta 迁到新 hash）
         const delegates = this.getAllPluginDelegates();
         this.windowManager?.broadcast(IPC_PLUGIN_LIST_CHANGED, delegates, this.pluginMeta);

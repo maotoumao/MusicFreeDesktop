@@ -31,6 +31,12 @@ const METHOD_LABEL_MAP: Record<string, string> = {
     getRecommendPlaylistTags: 'plugin.method_get_recommend_sheet_tags',
 };
 
+const UNAVAILABLE_LABEL_MAP: Record<IPlugin.PluginUnavailableReason, string> = {
+    loadFailed: 'plugin.unavailable_load_failed',
+    parseError: 'plugin.unavailable_parse_error',
+    suspended: 'plugin.unavailable_suspended',
+};
+
 /** 提取为模块常量，避免每次渲染创建新的函数引用 */
 const noAnimateLayoutChanges = () => false;
 
@@ -172,6 +178,11 @@ const PluginItemInfo = memo(function PluginItemInfo({
                     {plugin.author && capabilities && <span> · </span>}
                     {capabilities && <span>{capabilities}</span>}
                 </p>
+                {plugin.unavailable && (
+                    <p className="p-plugin-manager__item-error">
+                        {t(UNAVAILABLE_LABEL_MAP[plugin.unavailable])}
+                    </p>
+                )}
             </div>
 
             <div className="p-plugin-manager__item-right">

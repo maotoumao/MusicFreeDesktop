@@ -2,6 +2,7 @@
 
 import { app } from 'electron';
 import type { IAppConfigReader } from '@appTypes/infra/appConfig';
+import type { PluginRuntimeErrorCode } from '@infra/pluginHost/main/host/runtimeErrors';
 import type { RuntimeBridge } from '@infra/pluginHost/main/host/runtimeBridge';
 import { RuntimePool } from '@infra/pluginHost/main/host/runtimePool';
 import type { PluginStorage } from './pluginStorage';
@@ -19,10 +20,11 @@ interface IPluginRuntimeDeps {
     /** 存储按插件 hash 分，运行时池按 platform 认插件 */
     findHash(platform: string): string | undefined;
     getPlayingPlatform(): string | undefined;
+    onRefuse(): void;
 }
 
 export function createPluginRuntime(deps: IPluginRuntimeDeps): RuntimePool {
-    const { bridge, storage, appConfigReader, findHash, getPlayingPlatform } = deps;
+    const { bridge, storage, appConfigReader, findHash, getPlayingPlatform, onRefuse } = deps;
     const pool = new RuntimePool({
         bridge,
         store: {
@@ -39,10 +41,24 @@ export function createPluginRuntime(deps: IPluginRuntimeDeps): RuntimePool {
             verbose: !app.isPackaged,
         }),
         getPlayingPlatform,
+        onRefuse,
         onLog: (platform, level, args) => console[level](`[plugin:${platform ?? '?'}]`, ...args),
     });
     appConfigReader.onConfigUpdated((patch) => {
         if ('normal.language' in patch) pool.pushLang();
     });
     return pool;
+}
+
+const UNAVAILABLE: Partial<Record<PluginRuntimeErrorCode, IPlugin.PluginUnavailableReason>> = {
+    SOURCE_ERROR: 'parseError',
+    PLUGIN_SUSPENDED: 'suspended',
+};
+
+/** 本次启动内不再加载的插件，附上给界面看的原因 */
+export function withStatus(
+    delegate: IPlugin.IPluginDelegate,
+    refusal: PluginRuntimeErrorCode | undefined,
+): IPlugin.IPluginDelegate {
+    return refusal ? { ...delegate, unavailable: UNAVAILABLE[refusal] ?? 'loadFailed' } : delegate;
 }

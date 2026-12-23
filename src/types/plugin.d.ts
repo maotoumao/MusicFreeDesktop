@@ -188,6 +188,9 @@ declare namespace IPlugin {
         sourceRedirectPlatform?: string | null;
     };
 
+    /** 插件本次启动内用不了的原因 */
+    export type PluginUnavailableReason = 'loadFailed' | 'parseError' | 'suspended';
+
     export type IPluginDelegate = {
         // 除去函数
         [K in keyof R as R[K] extends (...args: any) => any ? never : K]: R[K];
@@ -195,5 +198,6 @@ declare namespace IPlugin {
         supportedMethod: string[];
         hash: string;
         path: string;
+        unavailable?: PluginUnavailableReason;
     };
 }

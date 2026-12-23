@@ -7,11 +7,8 @@
 import fs from 'fs';
 import path from 'path';
 import { compare } from 'compare-versions';
-import {
-    PluginRuntimeError,
-    type LoadedPlugin,
-    type RuntimePool,
-} from '@infra/pluginHost/main/host/runtimePool';
+import { PluginRuntimeError } from '@infra/pluginHost/main/host/runtimeErrors';
+import type { LoadedPlugin, RuntimePool } from '@infra/pluginHost/main/host/runtimePool';
 import { computeHash, createLoadedPlugin, type ILoadedPlugin } from './loadedPlugin';
 import { writeFileAtomicSync } from './dataFile';
 
@@ -117,15 +114,15 @@ export function readProbeCache(cachePath: string): ProbeCache {
 }
 
 /** plugins 供 preload 首帧渲染，probes 供下次启动 */
-export function writePluginCache(
-    cachePath: string,
-    delegates: IPlugin.IPluginDelegate[],
-    loaded: Iterable<ILoadedPlugin>,
-): void {
+export function writePluginCache(cachePath: string, loaded: ILoadedPlugin[]): void {
     const probes: ProbeCache = {};
     for (const { hash, probed } of loaded) if (probed) probes[hash] = probed;
     writeFileAtomicSync(
         cachePath,
-        JSON.stringify({ version: CACHE_VERSION, plugins: delegates, probes }),
+        JSON.stringify({
+            version: CACHE_VERSION,
+            plugins: loaded.map((it) => it.delegate),
+            probes,
+        }),
     );
 }

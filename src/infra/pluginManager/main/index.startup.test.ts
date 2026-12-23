@@ -208,5 +208,22 @@ describe('PluginManager startup', () => {
             await assert.rejects(async () => invoke(IPC_CALL_PLUGIN_METHOD, params));
             assert.deepEqual(host.loads, [v1]);
         });
+
+        it('tells the list why a plugin is unavailable until it is updated', async () => {
+            fs.rmSync(path.join(pluginDir(), 'v1.js'));
+            // 探测时正常，正式加载时（有用户变量）才抛错
+            const text = `if (env.getUserVariables().a) throw new Error('bad');\n${v1}`;
+            const hash = computeHash(text);
+            write('v1.js', text);
+            fs.writeFileSync(metaFile(), JSON.stringify({ [hash]: { userVariables: { a: '1' } } }));
+            const { plugins } = await start();
+            assert.ok(plugins.every((it) => !it.unavailable));
+            const params = { hash, method: 'getMusicInfo', args: [{ id: '1' }] };
+            await assert.rejects(async () => invoke(IPC_CALL_PLUGIN_METHOD, params));
+            const after = (await invoke(IPC_GET_ALL_PLUGINS)) as IPlugin.IPluginDelegate[];
+            assert.equal(after.find((it) => it.platform === 'D')!.unavailable, 'parseError');
+            const cache = readJson(path.join(userData, PLUGIN_CACHE_FILE_NAME));
+            assert.ok(cache.plugins.every((it: IPlugin.IPluginDelegate) => !it.unavailable));
+        });
     });
 });
