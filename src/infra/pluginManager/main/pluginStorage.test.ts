@@ -24,15 +24,18 @@ afterEach(() => {
 });
 
 describe('PluginStorage namespaces', () => {
-    it('replaceNamespace drops what the target had', () => {
+    it('mergeNamespace fills in what the target lacks', () => {
         storage.setItem('old', 'token', 'saved');
         storage.setItem('new', 'token', 'default');
         storage.setItem('new', 'only-new', '2');
 
-        storage.replaceNamespace('old', 'new');
+        storage.setItem('old', 'only-old', '1');
+        storage.mergeNamespace('old', 'new');
         storage.clearPlugin('old');
         assert.equal(storage.flush(), true);
-        assert.deepEqual(readFile(), { new: { token: 'saved' } });
+        assert.deepEqual(readFile(), {
+            new: { token: 'default', 'only-old': '1', 'only-new': '2' },
+        });
     });
 
     it('reads values written as non-strings by old versions as JSON text', () => {

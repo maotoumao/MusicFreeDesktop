@@ -110,7 +110,7 @@ async function probe(host: IPluginUpdateHost, code: string, hash: string): Promi
 
 /**
  * 顺序保证在任何一步被杀都不丢插件和数据：新 hash 的数据先落盘，再放新文件，再删旧文件。
- * 中间状态是新旧两份并存且数据都完整，下次启动留一份（见 pluginLoader）。
+ * 新文件就位就算更新成功：旧文件删不掉的话留给下次启动清（见 dropDuplicate），数据只归新的那份
  */
 async function replacePlugin(
     host: IPluginUpdateHost,
@@ -128,65 +128,52 @@ async function replacePlugin(
         return { success: false, message: 'Plugin not found' };
     }
 
-    const previousMeta = meta[next.hash];
-    const rollback = (): void => {
-        storage.clearPlugin(next.hash);
-        if (previousMeta) meta[next.hash] = previousMeta;
-        else delete meta[next.hash];
-        host.saveMeta();
-        // 删不掉的话下次启动会选中它，到时再接过旧的那份的数据（见 dropDuplicate）
-        fs.rmSync(next.instance._path, { force: true });
-    };
     try {
-        if (!copyPluginData(host, current.hash, next.hash))
-            throw new Error('Failed to save plugin data');
-
+        // 新 hash 名下原有的是上次更新中断留下的，丢弃
+        storage.clearPlugin(next.hash);
+        delete meta[next.hash];
+        if (!handOver(host, current.hash, next.hash)) throw new Error('Failed to save plugin data');
         writePluginFile(next, code);
-        fs.rmSync(current.instance._path, { force: true });
     } catch (err) {
-        rollback();
+        storage.clearPlugin(next.hash);
+        delete meta[next.hash];
+        host.saveMeta();
         throw err;
     }
-
-    storage.clearPlugin(current.hash);
-    delete meta[current.hash];
-    host.saveMeta();
+    dropOld(host, current);
     host.addPlugin(next);
     return { success: true };
 }
 
-/** 把数据整份交给另一个 hash，返回是否都已落盘；对方原有的丢弃，不能混进来 */
-function copyPluginData({ storage, meta, saveMeta }: IPluginUpdateHost, from: string, to: string) {
-    storage.replaceNamespace(from, to);
-    if (meta[from]) meta[to] = { ...meta[from] };
-    else delete meta[to];
+/**
+ * 启动时同 platform 的文件只留一份，删掉落选的。留下的那份没有的存储、用户变量和设置，从落选的接过来
+ * （比如用户手工放进来一份新的）；数据没读到、没存成时两份都留着，下次启动再处理
+ */
+export function dropDuplicate(host: IPluginUpdateHost, loser: ILoadedPlugin): void {
+    const kept = host.findPluginByPlatform(loser.instance.platform)!;
+    if (handOver(host, loser.hash, kept.hash)) dropOld(host, loser);
+}
+
+/** 把一份数据并给另一个 hash（两边都有的以对方为准），返回是否都已落盘 */
+function handOver({ storage, meta, saveMeta }: IPluginUpdateHost, from: string, to: string) {
+    storage.mergeNamespace(from, to);
+    if (meta[from]) {
+        const userVariables = { ...meta[from].userVariables, ...meta[to]?.userVariables };
+        meta[to] = { ...meta[from], ...meta[to], userVariables };
+    }
     return storage.flush() && saveMeta();
 }
 
-/**
- * 启动时同 platform 的文件只留一份，删掉落选的。留下的那份没有的存储、用户变量和设置，从落选的接过来
- * （比如用户手工放进来一份新的）；数据没读到、没存成、文件删不掉时先都留着，下次启动再处理
- */
-export function dropDuplicate(host: IPluginUpdateHost, loser: ILoadedPlugin): void {
-    const { storage, meta } = host;
-    const kept = host.findPluginByPlatform(loser.instance.platform)!;
-    const isEmpty = (record?: object) => !Object.keys(record ?? {}).length;
-    if (isEmpty(storage.getAll(kept.hash))) storage.replaceNamespace(loser.hash, kept.hash);
-    if (meta[loser.hash]) {
-        const { userVariables, ...own } = meta[kept.hash] ?? {};
-        meta[kept.hash] = { ...meta[loser.hash], ...own };
-        if (!isEmpty(userVariables)) meta[kept.hash].userVariables = userVariables;
-    }
-    if (!storage.flush() || !host.saveMeta()) return;
+/** 数据已经交出去的那份：先清数据再删文件，文件删不掉时下次启动也不会把旧数据又并回来 */
+function dropOld({ storage, meta, saveMeta }: IPluginUpdateHost, old: ILoadedPlugin): void {
+    storage.clearPlugin(old.hash);
+    delete meta[old.hash];
+    saveMeta();
     try {
-        fs.rmSync(loser.instance._path, { force: true });
+        fs.rmSync(old.instance._path, { force: true });
     } catch (err) {
-        console.error('[PluginManager] Failed to remove duplicate plugin:', err);
-        return;
+        console.error('[PluginManager] Failed to remove old plugin file:', err);
     }
-    storage.clearPlugin(loser.hash);
-    delete meta[loser.hash];
-    host.saveMeta();
 }
 
 /** 先写临时文件再改名：启动时扫描到的 .js 一定是完整的 */

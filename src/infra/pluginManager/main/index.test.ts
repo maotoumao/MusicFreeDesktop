@@ -236,17 +236,14 @@ describe('PluginManager legacy meta and hash changes', () => {
     for (const [step, method, target] of [
         ['saving the copied data', 'writeFileSync', PLUGIN_STORAGE_FILE_NAME],
         ['placing the new file', 'renameSync', '.js.tmp'],
-        ['removing the old file', 'rmSync', '.js'],
     ] as const) {
         it(`keeps the old version working when ${step} fails`, async () => {
             const v3Hash = computeHash(pluginCode('1.2.0'));
             const { path: oldPath } = (await getDelegate(v3Hash))!;
             updateCode = pluginCode('2.1.0');
             const original = fs[method] as (...args: unknown[]) => unknown;
-            const isTarget = (file: string) =>
-                method === 'rmSync' ? file === oldPath : file.includes(target);
             (fs as any)[method] = (file: string, ...rest: unknown[]) => {
-                if (isTarget(file)) throw new Error('injected');
+                if (file.includes(target)) throw new Error('injected');
                 return original(file, ...rest);
             };
             const result = (await invoke(IPC_UPDATE_PLUGIN, v3Hash)) as { success: boolean };
@@ -266,31 +263,6 @@ describe('PluginManager legacy meta and hash changes', () => {
             assert.equal(((await callInfo(v3Hash)) as { token: string }).token, 't1');
         });
     }
-
-    it('keeps the data with the old file when neither file can be removed', async () => {
-        const v3Hash = computeHash(pluginCode('1.2.0'));
-        const { path: oldPath } = (await getDelegate(v3Hash))!;
-        updateCode = pluginCode('2.2.0');
-        const newHash = computeHash(updateCode);
-        const { rmSync } = fs;
-        fs.rmSync = () => {
-            throw new Error('EBUSY');
-        };
-        const result = (await invoke(IPC_UPDATE_PLUGIN, v3Hash)) as { success: boolean };
-        fs.rmSync = rmSync;
-        assert.equal(result.success, false);
-        const storage = readStorageAfterFlush();
-        assert.deepEqual([storage[newHash], storage[v3Hash]], [undefined, { token: 't1' }]);
-
-        // 还原现场
-        const dir = path.join(userData, PLUGIN_DIR_NAME);
-        for (const name of fs.readdirSync(dir)) {
-            const file = path.join(dir, name);
-            if (file !== oldPath && computeHash(fs.readFileSync(file, 'utf-8')) === newHash) {
-                fs.rmSync(file);
-            }
-        }
-    });
 
     it('ignores exported fields the host does not read, even unserializable ones', async () => {
         const file = path.join(userData, 'cyclic.js');

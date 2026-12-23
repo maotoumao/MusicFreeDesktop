@@ -1,5 +1,5 @@
 /** 启动时读取已安装的插件：代码没变的不执行，重复的留一份，坏的不影响别的 */
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
@@ -9,6 +9,8 @@ import { PluginHostStub } from '../../../../scripts/test/pluginHostStub';
 import {
     IPC_CALL_PLUGIN_METHOD,
     IPC_GET_ALL_PLUGINS,
+    IPC_INSTALL_PLUGIN,
+    IPC_SET_PLUGIN_META,
     PLUGIN_CACHE_FILE_NAME,
     PLUGIN_DIR_NAME,
     PLUGIN_META_FILE_NAME,
@@ -28,11 +30,12 @@ const code = (platform: string, version?: string) =>
         getMusicInfo: () => ({ version: ${JSON.stringify(version)} }) };`;
 
 let userData: string;
+let skipVersionCheck = false;
 const pluginDir = () => path.join(userData, PLUGIN_DIR_NAME);
 const write = (name: string, text: string) => fs.writeFileSync(path.join(pluginDir(), name), text);
 
 /** 等于重启一次 App：每次都用新的 PluginManager */
-async function start() {
+async function start(act?: () => unknown) {
     const file = require.resolve('./index');
     delete require.cache[file];
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -40,7 +43,8 @@ async function start() {
     const host = new PluginHostStub();
     pluginManager.setup({
         appConfigReader: {
-            getConfigByKey: (): undefined => undefined,
+            getConfigByKey: (key: string) =>
+                key === 'plugin.notCheckPluginVersion' && skipVersionCheck,
             getConfig: (): object => ({}),
             onConfigUpdated: (): void => {},
         },
@@ -50,6 +54,8 @@ async function start() {
         getCurrentMusic: (): null => null,
     });
     pluginManager.registerBuiltinPlugin({ platform: '本地', _path: '' }, 'local');
+    await invoke(IPC_GET_ALL_PLUGINS);
+    await act?.();
     const plugins = (await invoke(IPC_GET_ALL_PLUGINS)) as IPlugin.IPluginDelegate[];
     pluginManager.dispose();
     return { host, plugins, names: plugins.map((it) => `${it.platform}@${it.version}`).sort() };
@@ -83,9 +89,12 @@ describe('PluginManager startup', () => {
         const second = await start();
         assert.deepEqual(second.names, first.names);
         assert.deepEqual(second.host.loads, []);
-        // 内容相同的两个文件，先读完的那个被认下来，路径可能不同
-        const withoutPath = (it: IPlugin.IPluginDelegate) => ({ ...it, path: '' });
-        assert.deepEqual(second.plugins.map(withoutPath), first.plugins.map(withoutPath));
+        // 内容相同的两个文件，先读完的那个被认下来，路径和先后可能不同
+        const comparable = (plugins: IPlugin.IPluginDelegate[]) =>
+            plugins
+                .map((it) => ({ ...it, _path: '', path: '' }))
+                .sort((x, y) => (x.hash < y.hash ? -1 : 1));
+        assert.deepEqual(comparable(second.plugins), comparable(first.plugins));
 
         // 缓存命中的插件首次调用时加载
         const { hash } = second.plugins.find((it) => it.platform === 'A')!;
@@ -164,19 +173,84 @@ describe('PluginManager startup', () => {
             assert.deepEqual(fs.readdirSync(pluginDir()), ['v2.js']);
         });
 
-        it('keeps both copies of the data while the older file cannot be removed', async (t) => {
-            write('v2.js', v2);
+        /** 删不掉名字符合的文件；返回恢复原样的函数 */
+        const lock = (t: TestContext, suffix: string) => {
             t.mock.method(console, 'error', () => {});
-            const rmSync = fs.rmSync;
-            t.mock.method(fs, 'rmSync', (file: string, options: object) => {
-                if (file.endsWith('v1.js')) throw new Error('EBUSY');
+            const { rmSync } = fs;
+            const mocked = t.mock.method(fs, 'rmSync', (file: string, options: object) => {
+                if (file.endsWith(suffix)) throw new Error('EBUSY');
                 rmSync(file, options);
             });
+            return () => mocked.mock.restore();
+        };
+        const setMeta = (hash: string, meta: object) => () =>
+            invoke(IPC_SET_PLUGIN_META, hash, meta);
+
+        it('gives the data to one copy only while the older file cannot be removed', async (t) => {
+            write('v2.js', v2);
+            lock(t, 'v1.js');
             assert.deepEqual((await start()).names, ['D@2.0.0', '本地@undefined']);
-            assert.deepEqual(readJson(storageFile()), {
-                [h1]: { token: 't' },
-                [h2]: { token: 't' },
+            assert.deepEqual(readJson(storageFile()), { [h2]: { token: 't' } });
+
+            // 插件自己删掉的数据、用户清掉的变量，不会从旧的那份里又冒出来
+            fs.writeFileSync(storageFile(), JSON.stringify({ [h2]: {} }));
+            await start(setMeta(h2, { userVariables: {} }));
+            await start();
+            assert.deepEqual(readJson(storageFile()), { [h2]: {} });
+            assert.deepEqual(readJson(metaFile())[h2].userVariables, {});
+        });
+
+        for (const isDowngrade of [false, true]) {
+            const [from, to] = isDowngrade ? [v2, v1] : [v1, v2];
+            const kind = isDowngrade ? 'a downgrade' : 'an update';
+            it(`survives ${kind} whose old file cannot be removed`, async (t) => {
+                const [oldHash, newHash] = [from, to].map(computeHash);
+                fs.rmSync(path.join(pluginDir(), 'v1.js'));
+                write('old.js', from);
+                fs.writeFileSync(storageFile(), JSON.stringify({ [oldHash]: { token: 't' } }));
+                // 上次更新到一半中断留下的，不能盖过正在用的
+                const metas = {
+                    [oldHash]: { userVariables: { a: '1' } },
+                    [newHash]: { userVariables: { a: 'stale' }, enabled: false },
+                };
+                fs.writeFileSync(metaFile(), JSON.stringify(metas));
+                skipVersionCheck = isDowngrade;
+                t.after(() => (skipVersionCheck = false));
+                const source = path.join(userData, 'next.js');
+                fs.writeFileSync(source, to);
+
+                lock(t, 'old.js');
+                await start(async () => {
+                    await invoke(IPC_INSTALL_PLUGIN, source);
+                    await setMeta(newHash, { userVariables: { a: '2' } })();
+                });
+                assert.equal(fs.readdirSync(pluginDir()).length, 2);
+                assert.deepEqual(Object.keys(readJson(storageFile())), [newHash]);
+
+                // 重启后按版本选，可能又选回旧文件；数据跟着走
+                await start();
+                assert.deepEqual(readJson(storageFile()), { [h2]: { token: 't' } });
+                const meta = readJson(metaFile());
+                assert.deepEqual(Object.keys(meta), [h2]);
+                assert.deepEqual(meta[h2].userVariables, { a: '2' });
+                assert.notEqual(meta[h2].enabled, false);
             });
+        }
+
+        it('keeps what each copy saved when the older one was unreadable for a while', async (t) => {
+            write('v2.js', v2);
+            t.mock.method(console, 'error', () => {});
+            const { readFile } = fs.promises;
+            const blocked = t.mock.method(fs.promises, 'readFile', ((file: string, ...rest: []) => {
+                if (file.endsWith('v1.js')) return Promise.reject(new Error('EBUSY'));
+                return readFile(file, ...rest);
+            }) as typeof readFile);
+            await start();
+            blocked.mock.restore();
+            const cached = { [h1]: { token: 't' }, [h2]: { cache: 'new' } };
+            fs.writeFileSync(storageFile(), JSON.stringify(cached));
+            await start();
+            assert.deepEqual(readJson(storageFile()), { [h2]: { token: 't', cache: 'new' } });
         });
 
         it('hands over settings on their own, keeping what the newer copy already has', async () => {
@@ -187,7 +261,7 @@ describe('PluginManager startup', () => {
             const metas = { [h1]: oldMeta, [h2]: { order: 3, userVariables: {} } };
             fs.writeFileSync(metaFile(), JSON.stringify(metas));
             await start();
-            assert.deepEqual(readJson(storageFile()), { [h2]: { b: '2' } });
+            assert.deepEqual(readJson(storageFile()), { [h2]: { a: '1', b: '2' } });
             assert.deepEqual(readJson(metaFile()), { [h2]: { ...oldMeta, order: 3 } });
         });
 

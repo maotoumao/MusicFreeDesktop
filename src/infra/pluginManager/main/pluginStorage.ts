@@ -72,11 +72,11 @@ export class PluginStorage {
         this.scheduleSave();
     }
 
-    /** 把 fromHash 的数据整份复制给 toHash，toHash 原有的丢弃（插件换 hash 时用） */
-    replaceNamespace(fromHash: string, toHash: string): void {
-        delete this.data[toHash];
+    /** 把 fromHash 的数据复制给 toHash，两边都有的键以 toHash 为准（插件换 hash 时用） */
+    mergeNamespace(fromHash: string, toHash: string): void {
         const from = this.data[fromHash];
-        if (from) this.data[toHash] = { ...from };
+        if (!from) return;
+        this.data[toHash] = { ...from, ...this.data[toHash] };
         this.scheduleSave();
     }
 
