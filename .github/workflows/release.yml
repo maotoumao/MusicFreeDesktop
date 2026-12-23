@@ -315,11 +315,15 @@ jobs:
               id: notes
               env:
                   VERSION: ${{ steps.build_run.outputs.version }}
+                  PRERELEASE: ${{ steps.build_run.outputs.prerelease }}
               run: |
                   set -euo pipefail
+                  # 预发布不归档 changelog，说明取 Unreleased 的全部内容
+                  heading=$VERSION
+                  if [ "$PRERELEASE" = "true" ]; then heading=Unreleased; fi
                   # 兼容 "## 1.0.0 - YYYY-MM-DD" 与 Keep a Changelog 的 "## [1.0.0] - YYYY-MM-DD"
                   # 使用字面量前缀匹配，避免版本中的 "-" / "." 触发正则元字符问题
-                  notes=$(awk -v h1="## [${VERSION}]" -v h2="## ${VERSION}" '
+                  notes=$(awk -v h1="## [${heading}]" -v h2="## ${heading}" '
                     # CRLF 的 CHANGELOG 先去掉行尾 \r，否则标题与围栏都匹配不上
                     { sub(/\r$/, "") }
                     # 代码块内的行不当作标题：同字符、不短于开围栏的围栏才闭合
@@ -347,7 +351,7 @@ jobs:
                     cat release-notes.md
                   else
                     echo "found=false" >> "$GITHUB_OUTPUT"
-                    echo "No CHANGELOG.md section found for ${VERSION}; will fall back to auto-generated notes."
+                    echo "No CHANGELOG.md section found for ${heading}; will fall back to auto-generated notes."
                   fi
 
             - name: Require changelog section for stable releases
