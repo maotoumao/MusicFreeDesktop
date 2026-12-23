@@ -167,6 +167,7 @@ function handOver({ storage, meta, saveMeta }: IPluginUpdateHost, from: string, 
 /** 数据已经交出去的那份：先清数据再删文件，文件删不掉时下次启动也不会把旧数据又并回来 */
 function dropOld({ storage, meta, saveMeta }: IPluginUpdateHost, old: ILoadedPlugin): void {
     storage.clearPlugin(old.hash);
+    storage.flush();
     delete meta[old.hash];
     saveMeta();
     try {
