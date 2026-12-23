@@ -129,6 +129,8 @@ async function bootstrapInfra(windowManager: IWindowManager) {
         appConfigReader: appConfig,
         mediaMeta: mediaMetaProvider,
         musicItemProvider,
+        runtimeBridge: pluginHost,
+        getCurrentMusic: () => appSync.getAppState().musicItem,
         windowManager,
     });
 

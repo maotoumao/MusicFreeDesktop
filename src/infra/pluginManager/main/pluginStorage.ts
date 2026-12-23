@@ -4,16 +4,13 @@
  * 为每个插件提供独立的 KV 存储命名空间。
  * 数据保存在 userData/musicfree-plugin-storage/chunk.json 中。
  * 写入操作使用防抖（500ms），避免频繁磁盘 IO。
- * 文件大小上限 10MB，超出时拒绝写入。
+ * 每个插件的容量上限由运行时池把关（见 pluginHost 的 pluginData）。
  */
 
 import fs from 'fs';
 import path from 'path';
-import {
-    PLUGIN_STORAGE_DIR_NAME,
-    PLUGIN_STORAGE_FILE_NAME,
-    PLUGIN_STORAGE_MAX_SIZE,
-} from '../common/constant';
+import { PLUGIN_STORAGE_DIR_NAME, PLUGIN_STORAGE_FILE_NAME } from '../common/constant';
+import { writeFileAtomicSync } from './writeFileAtomic';
 
 /** 存储格式：{ [pluginHash]: { [key]: value } } */
 type StorageData = Record<string, Record<string, string>>;
@@ -39,9 +36,14 @@ export class PluginStorage {
         this.loadSync();
     }
 
-    /** 获取存储项 */
-    getItem(pluginHash: string, key: string): string | null {
-        return this.data[pluginHash]?.[key] ?? null;
+    /** 插件的全部数据；旧版没有拦非字符串的值，转成 JSON 文本 */
+    getAll(pluginHash: string): Record<string, string> {
+        return Object.fromEntries(
+            Object.entries(this.data[pluginHash] ?? {}).map(([key, value]) => [
+                key,
+                typeof value === 'string' ? value : JSON.stringify(value),
+            ]),
+        );
     }
 
     /** 设置存储项 */
@@ -67,20 +69,16 @@ export class PluginStorage {
         this.scheduleSave();
     }
 
-    /**
-     * 把 fromHash 的数据并入 toHash（同名键以 fromHash 为准），fromHash 保留。
-     * 插件换 hash（更新、同 platform 覆盖安装）时用：新代码写入的只是空状态下的默认值，以旧数据为准。
-     */
-    copyNamespace(fromHash: string, toHash: string): void {
+    /** 把 fromHash 的数据整份复制给 toHash，toHash 原有的丢弃（插件换 hash 时用） */
+    replaceNamespace(fromHash: string, toHash: string): void {
+        delete this.data[toHash];
         const from = this.data[fromHash];
-        if (from && fromHash !== toHash) {
-            this.data[toHash] = { ...this.data[toHash], ...from };
-            this.scheduleSave();
-        }
+        if (from) this.data[toHash] = { ...from };
+        this.scheduleSave();
     }
 
-    /** 立即写入（应用退出时调用） */
-    flush(): void {
+    /** 立即写入，返回是否都已落盘 */
+    flush(): boolean {
         if (this.writeTimer) {
             clearTimeout(this.writeTimer);
             this.writeTimer = null;
@@ -88,6 +86,7 @@ export class PluginStorage {
         if (this.dirty) {
             this.saveSync();
         }
+        return !this.dirty;
     }
 
     /** 同步加载数据 */
@@ -106,15 +105,7 @@ export class PluginStorage {
     /** 同步保存数据 */
     private saveSync(): void {
         try {
-            const content = JSON.stringify(this.data);
-
-            // 检查大小限制
-            if (Buffer.byteLength(content, 'utf-8') > PLUGIN_STORAGE_MAX_SIZE) {
-                console.error('[PluginStorage] Storage size exceeds 10MB limit, write rejected');
-                return;
-            }
-
-            fs.writeFileSync(this.filePath, content, 'utf-8');
+            writeFileAtomicSync(this.filePath, JSON.stringify(this.data));
             this.dirty = false;
         } catch (err) {
             console.error('[PluginStorage] Failed to save storage:', err);

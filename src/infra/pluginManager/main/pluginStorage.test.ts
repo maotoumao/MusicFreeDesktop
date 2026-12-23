@@ -24,18 +24,32 @@ afterEach(() => {
 });
 
 describe('PluginStorage namespaces', () => {
-    it('copyNamespace keeps old values on conflict', () => {
+    it('replaceNamespace drops what the target had', () => {
         storage.setItem('old', 'token', 'saved');
-        storage.setItem('old', 'only-old', '1');
         storage.setItem('new', 'token', 'default');
         storage.setItem('new', 'only-new', '2');
 
-        storage.copyNamespace('old', 'new');
+        storage.replaceNamespace('old', 'new');
         storage.clearPlugin('old');
-        storage.flush();
+        assert.equal(storage.flush(), true);
+        assert.deepEqual(readFile(), { new: { token: 'saved' } });
+    });
 
-        assert.deepEqual(readFile(), {
-            new: { token: 'saved', 'only-old': '1', 'only-new': '2' },
-        });
+    it('reads values written as non-strings by old versions as JSON text', () => {
+        storage.setItem('a', 'count', 3 as never);
+        storage.setItem('a', 'name', 'x');
+        assert.deepEqual(storage.getAll('a'), { count: '3', name: 'x' });
+        assert.deepEqual(storage.getAll('none'), {});
+    });
+
+    it('reports a failed write and keeps the file on disk intact', () => {
+        storage.setItem('a', 'k', '1');
+        storage.flush();
+        const file = path.join(dir, PLUGIN_STORAGE_DIR_NAME, PLUGIN_STORAGE_FILE_NAME);
+        fs.mkdirSync(`${file}.tmp`);
+        storage.setItem('a', 'k', '2');
+        assert.equal(storage.flush(), false);
+        assert.deepEqual(readFile(), { a: { k: '1' } });
+        fs.rmdirSync(`${file}.tmp`);
     });
 });

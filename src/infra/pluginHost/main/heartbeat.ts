@@ -4,7 +4,7 @@
  */
 
 import { powerMonitor } from 'electron';
-import type { PluginRuntimeFault } from '@appTypes/infra/pluginHost';
+import type { RuntimeFault } from './host/runtimeBridge';
 
 const INTERVAL_MS = 1000;
 /** 连续这么多次没回算卡死 */
@@ -23,7 +23,7 @@ interface IHeartbeatOptions {
     /** 宿主页还没加载完：问了也没人回，不计数 */
     isWaiting: () => boolean;
     ping: (rt: number) => void;
-    onStuck: (rt: number, kind: PluginRuntimeFault) => void;
+    onStuck: (rt: number, kind: RuntimeFault) => void;
 }
 
 export class Heartbeat {
@@ -70,9 +70,16 @@ export class Heartbeat {
 
     private tick(): void {
         if (this.options.isWaiting()) return;
-        for (const [rt, beat] of [...this.beats]) {
-            if (beat.count >= (beat.loading ? MAX_LOAD_BEATS : MAX_MISSED)) {
-                this.options.onStuck(rt, !beat.ready ? 'start' : beat.loading ? 'load' : 'cpu');
+        const beats = [...this.beats];
+        const isStuck = ({ count, loading }: IBeat) =>
+            count >= (loading ? MAX_LOAD_BEATS : MAX_MISSED);
+        // 几个运行时同时没回，多半是整个宿主进程被系统冻住了，不算插件的错
+        const isFrozen = beats.length > 1 && beats.every(([, beat]) => isStuck(beat));
+        for (const [rt, beat] of beats) {
+            if (isStuck(beat)) {
+                const { ready, loading } = beat;
+                const kind = !ready ? 'start' : loading ? 'load' : isFrozen ? 'stalled' : 'cpu';
+                this.options.onStuck(rt, kind);
                 continue;
             }
             beat.count++;

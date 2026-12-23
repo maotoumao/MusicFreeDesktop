@@ -10,9 +10,9 @@
  */
 
 import path from 'path';
-import type { IPluginHostListener, PluginRuntimeFault } from '@appTypes/infra/pluginHost';
 import type { IWorkerInput, IWorkerOutput } from '../common/constant';
 import { Heartbeat } from './heartbeat';
+import type { RuntimeBridge, RuntimeFault, RuntimeListener } from './host/runtimeBridge';
 import { HostWindow } from './hostWindow';
 import { PluginHttpExecutor } from './http/executor';
 import type { InstanceKey } from './http/executor';
@@ -25,8 +25,8 @@ const COOKIE_DIR_NAME = 'musicfree-plugin-cookies';
 /** 心跳用负号，和调用方自己发的 ping 分开 */
 const HEARTBEAT_SEQ = -1;
 
-export class PluginHost {
-    private listener: IPluginHostListener | null = null;
+export class PluginHost implements RuntimeBridge {
+    private listener: RuntimeListener | null = null;
     /** 每个运行时最后在跑的实例 */
     private readonly runners = new Map<number, InstanceId>();
     private window: HostWindow;
@@ -66,7 +66,7 @@ export class PluginHost {
         this.heartbeat.setup();
     }
 
-    setListener(listener: IPluginHostListener): void {
+    setListener(listener: RuntimeListener): void {
         this.listener = listener;
     }
 
@@ -168,12 +168,7 @@ export class PluginHost {
         else this.fail(rt, 'start', message);
     }
 
-    private fail(
-        rt: number,
-        kind: PluginRuntimeFault,
-        detail: string,
-        by = this.runners.get(rt),
-    ): void {
+    private fail(rt: number, kind: RuntimeFault, detail: string, by = this.runners.get(rt)): void {
         if (!this.runners.has(rt)) return;
         // 窗口都没了就不用再叫它关
         if (kind === 'crash') this.release(rt);

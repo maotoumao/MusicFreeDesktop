@@ -74,13 +74,14 @@ export function mergeLegacyPluginMeta(
 /**
  * 插件加载完后调用：一次性导入旧版 config.json 里的插件 meta（按 platform 对应到已加载的插件），
  * 在新版给剩下的插件分配默认顺序之前。config.json 由 appConfig 读取，这里只取其中的旧字段；
- * 读到旧字段且 meta 落盘成功后写完成标记，之后不再执行。
+ * 读到旧字段且 meta 落盘成功后写完成标记，之后不再执行；这次有插件没探测出来（isComplete 为 false）也不写。
  */
 export function importLegacyMeta(
     meta: IPluginMetaAll,
     loaded: Iterable<{ hash: string; instance: { platform: string } }>,
     saveMeta: () => boolean,
     appConfig: IAppConfigReader | null,
+    isComplete: boolean,
 ): void {
     const markerPath = path.join(globalContext.appPath.userData, IMPORTED_MARKER_FILE);
     if (fs.existsSync(markerPath)) return;
@@ -94,6 +95,7 @@ export function importLegacyMeta(
     }));
     // meta 没写进去就不写完成标记，下次启动再导入
     if (mergeLegacyPluginMeta(legacy, plugins, meta) && !saveMeta()) return;
+    if (!isComplete) return;
     try {
         fs.writeFileSync(markerPath, '');
     } catch (err) {
