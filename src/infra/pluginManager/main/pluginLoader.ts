@@ -15,10 +15,7 @@ import { writeFileAtomicSync } from './dataFile';
 /** 正在写、还没改名的插件文件 */
 export const TEMP_SUFFIX = '.js.tmp';
 
-/** 缓存格式版本：探测取哪些字段、认哪些方法变了就加一，旧缓存作废后全部重新探测 */
-const CACHE_VERSION = 1;
-
-/** 缓存里的探测结果：hash → 结果 */
+/** 缓存里的探测结果：hash → 结果。换了 App 版本就作废：取哪些字段、认哪些方法可能变了 */
 type ProbeCache = Record<string, LoadedPlugin>;
 
 interface IInstalledPlugins {
@@ -107,7 +104,7 @@ export async function readPluginSource({ hash, instance }: ILoadedPlugin): Promi
 export function readProbeCache(cachePath: string): ProbeCache {
     try {
         const { version, probes } = JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
-        return version === CACHE_VERSION ? (probes ?? {}) : {};
+        return version === globalContext.appVersion ? (probes ?? {}) : {};
     } catch {
         return {};
     }
@@ -120,7 +117,7 @@ export function writePluginCache(cachePath: string, loaded: ILoadedPlugin[]): vo
     writeFileAtomicSync(
         cachePath,
         JSON.stringify({
-            version: CACHE_VERSION,
+            version: globalContext.appVersion,
             plugins: loaded.map((it) => it.delegate),
             probes,
         }),

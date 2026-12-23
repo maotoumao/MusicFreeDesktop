@@ -97,8 +97,8 @@ describe('PluginManager startup', () => {
 
     it('probes everything again when the cache is unusable or from an older format', async () => {
         const cache = path.join(userData, PLUGIN_CACHE_FILE_NAME);
-        const { plugins } = JSON.parse(fs.readFileSync(cache, 'utf-8'));
-        for (const text of ['{', 'null', JSON.stringify({ plugins })]) {
+        const { plugins, probes } = JSON.parse(fs.readFileSync(cache, 'utf-8'));
+        for (const text of ['{', 'null', JSON.stringify({ version: '0.9.0', plugins, probes })]) {
             fs.writeFileSync(cache, text);
             assert.equal((await start()).host.loads.length, 2);
         }
