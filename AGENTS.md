@@ -37,9 +37,9 @@
 
 ## 插件
 
-- 插件必须是**标准 CommonJS** 模块（`module.exports`），在 `vm` 沙箱里运行，`require` 只放行白名单模块。不为非标准写法开口子。
-- 兼容旧插件：能运行时回退就不扫插件源码；兼容分支集中在 `infra/pluginManager/main/` 的 `pluginSandbox.ts` / `pluginPolyfill.ts`，主流程不感知。
-- `infra/pluginHost/` 是插件隔离运行时的宿主（隐藏窗口里的 Worker + 主进程代发网络，还没接到 `pluginManager`），行为与手机端一致：`res/pluginRuntime/`、`main/protocol.ts`、`main/wire.ts` 由 `node scripts/sync-plugin-runtime.mjs <手机仓库>` 从手机仓库 `src/pluginRuntime/` 拷来，要改就改那边再同步；`main/http/` 的规则改动要两边一起改（手机端在 `pluginrt/`）。
+- 插件必须是**标准 CommonJS** 模块（`module.exports`），不为非标准写法开口子。插件只在隔离的运行时里执行：隐藏的沙箱窗口开 Worker，最多 4 个，几个插件合用一个；`require` 只放行白名单模块。插件给的元数据、返回值、请求都不可信。
+- 兼容旧插件：能运行时回退就不扫插件源码；兼容分支集中在手机仓库 `src/pluginRuntime/` 的前导里，主流程不感知。
+- `infra/pluginHost/` 是运行时的宿主，`infra/pluginManager/main/` 经 `pluginRuntime.ts` 调用它。运行时行为与手机端一致：`res/pluginRuntime/`、`main/{protocol,wire,storage,jsonBytes}.ts`、`main/host/` 由 `node scripts/sync-plugin-runtime.mjs <手机仓库>` 从手机仓库拷来，要改就改那边再同步（`--check` 核对）；`main/http/` 的规则改动要两端一起改（手机端在 Android 的 `pluginrt/` 和 iOS 的 `pluginRuntime/`）。
 - 插件协议字段是对外契约，不改名、不改含义。IPC 通道名、数据库字段、配置 key 同样不随手改名。
 
 ## 样式与文案
