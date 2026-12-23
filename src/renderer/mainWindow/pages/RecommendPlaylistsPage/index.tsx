@@ -68,7 +68,8 @@ export default function RecommendPlaylistsPage() {
                 <TabBar items={tabItems} activeKey={currentHash} onChange={handleTabChange} />
             </div>
 
-            <RecommendPlaylistsBody pluginHash={currentHash} />
+            {/* key：换插件时从默认标签重新开始，不把上一个插件的标签发给它 */}
+            <RecommendPlaylistsBody key={currentHash} pluginHash={currentHash} />
         </div>
     );
 }

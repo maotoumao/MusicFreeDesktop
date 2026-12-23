@@ -80,14 +80,12 @@ export function toInternalSearchTypes(types: unknown): string[] | undefined {
 }
 
 /**
- * 搜索歌单时发给插件的类型：只声明了 'playlist' 的新版插件收到 'playlist'；
- * 其余（声明了 'sheet' 或未声明搜索类型）收到旧插件使用的 'sheet'
+ * 搜索歌单时发给插件的类型：声明了旧名 'sheet' 的收到 'sheet'，其余收到 'playlist'；
+ * 没声明搜索类型的见 legacyPlaylistSearch
  */
 export function toPluginSearchType(type: unknown, declared: unknown): unknown {
     if (type !== 'playlist') return type;
-    return Array.isArray(declared) && declared.includes('playlist') && !declared.includes('sheet')
-        ? 'playlist'
-        : 'sheet';
+    return Array.isArray(declared) && declared.includes('sheet') ? 'sheet' : 'playlist';
 }
 
 /**

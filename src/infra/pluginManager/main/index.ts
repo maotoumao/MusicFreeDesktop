@@ -51,13 +51,14 @@ import {
 } from './pluginLoader';
 import { createPluginRuntime, withStatus } from './pluginRuntime';
 import { PluginStorage } from './pluginStorage';
-import { methodNormalizers, toInternalMethodName, toPluginSearchType } from './normalizer';
+import { methodNormalizers, toInternalMethodName } from './normalizer';
 import type { IAppConfigReader } from '@appTypes/infra/appConfig';
 import type { IMediaMetaProvider } from '@appTypes/infra/mediaMeta';
 import type { IMusicItemProvider } from '@appTypes/infra/playlist';
 import { getLyricAdapter, type IGetLyricParams } from './getLyricAdapter';
 import { getMediaSourceAdapter, type IGetMediaSourceAdapterParams } from './getMediaSourceAdapter';
 import { importLegacyMeta } from './legacyPluginMeta';
+import { searchWithPluginType } from './legacyPlaylistSearch';
 import {
     applyPluginUpdate,
     dropDuplicate,
@@ -411,12 +412,12 @@ class PluginManager {
         if (normalizer?.beforeCall) {
             processedArgs = normalizer.beforeCall(processedArgs);
         }
-        if (method === 'search') {
-            processedArgs[2] = toPluginSearchType(processedArgs[2], instance.supportedSearchType);
-        }
 
         // 调用插件方法
-        let result = await methodFn.apply(instance, processedArgs);
+        const invoke = (...it: unknown[]) => methodFn.apply(instance, it);
+        let result = await (method === 'search'
+            ? searchWithPluginType(instance, processedArgs, invoke)
+            : invoke(...processedArgs));
 
         // afterCall：标准化输出
         if (normalizer?.afterCall) {

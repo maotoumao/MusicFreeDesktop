@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 装的插件多时，MusicFree 启动更快了
 - 插件卡死不再拖住整个软件，插件不可用时可以在插件列表里看到原因
+- 推荐歌单的「默认」分类单独列出，选了其他分类也能切回来
+- 更新插件时，即使版本号没变，只要内容有变化也会更新
 
 ### 安全
 
@@ -39,6 +41,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - `responseType: 'arraybuffer'` 返回 `ArrayBuffer`，不再是 Node 的 `Buffer`。文本响应按 charset 或 BOM 解码，GBK 网页不再乱码。直接调用 `TextDecoder('gbk')` 改为抛出 `RangeError`。
 - 插件加载仍限时 10 秒，执行中连续 5 秒无响应会被中断并重建实例。卡死的插件仍可使用，插件列表会显示连续异常次数。
 - 单次请求最长 120 秒，响应最大 32 MB，方法返回值按估算最大 16 MB。每个主机最多同时请求 5 个，总并发上限为 64。两端差异和完整变更清单见插件开发文档。
+- 没有声明 `supportedSearchType` 的插件，搜歌单时先收到 `"playlist"`，没有歌单结果再收到 `"sheet"`，有效的那个会记到软件退出或插件更新。之前只会收到 `"sheet"`。
+- 更新插件（含自动更新）时，内容有变化且版本号不低于已安装的就会更新。之前要求版本号更高。
 
 ### Added
 
@@ -48,6 +52,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - MusicFree starts faster when you have lots of plugins installed
 - A stalled plugin no longer freezes the app. The plugin list shows why a plugin is unavailable
+- Recommended playlists now have a separate Default category you can always switch back to
+- Updating a plugin now picks up changed content even if its version number is the same
 
 ### Security
 
@@ -67,6 +73,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - `responseType: 'arraybuffer'` now returns an `ArrayBuffer` instead of a Node `Buffer`. Text responses are decoded using the charset or BOM, so GBK pages display correctly. Calling `TextDecoder('gbk')` directly now throws a `RangeError`.
 - The load timeout remains 10 seconds. A plugin that stops responding for 5 seconds is interrupted and its instance is recreated. Plugins that hang stay enabled, and the plugin list shows how many times in a row they have failed.
 - Requests are limited to 120 seconds, responses to 32 MB and method return values to an estimated 16 MB. Up to 5 requests per host and 64 in total can run concurrently. See the plugin development docs for platform differences and the full list of changes.
+- When searching playlists, plugins without `supportedSearchType` now receive `"playlist"` first, then `"sheet"` if no playlists come back. Whichever works is remembered until the app quits or the plugin is updated. Previously they only received `"sheet"`.
+- Manual and automatic updates now install changed code as long as its version is not lower than the installed one. Previously the version had to be higher.
 
 ---
 

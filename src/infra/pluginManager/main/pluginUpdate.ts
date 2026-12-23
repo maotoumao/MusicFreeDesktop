@@ -86,17 +86,17 @@ export async function applyPluginUpdate(
         return { success: false, message: 'Plugin platform changed' };
     }
 
-    // 版本比较（如有版本号，可通过配置跳过）
+    // 已装版本更高时不换（可通过配置跳过）；同版本内容变了照样更新，与手机版一致
     if (
         !host.skipVersionCheck() &&
         current.instance.version &&
         version &&
-        compare(current.instance.version, version, '>=')
+        compare(current.instance.version, version, '>')
     ) {
         return {
             success: false,
             upToDate: true,
-            message: `Current ${current.instance.version} >= new ${version}`,
+            message: `Current ${current.instance.version} > new ${version}`,
         };
     }
     return replacePlugin(host, current, next, newCode);

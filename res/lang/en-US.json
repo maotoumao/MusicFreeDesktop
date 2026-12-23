@@ -100,6 +100,7 @@
         "star": "Star",
         "recommend_empty": "No playlists available",
         "default_tag": "Default",
+        "all_tags": "All",
         "sheet_search_placeholder": "Search this playlist...",
         "empty_title": "Playlist is empty",
         "empty_desc": "Try adding some songs you like",

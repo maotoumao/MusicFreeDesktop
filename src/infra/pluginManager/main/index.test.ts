@@ -17,6 +17,7 @@ import {
     IPC_GET_ALL_PLUGINS,
     IPC_INSTALL_PLUGIN,
     IPC_SET_PLUGIN_META,
+    IPC_UPDATE_ALL_PLUGINS,
     IPC_UPDATE_PLUGIN,
     PLUGIN_DIR_NAME,
     PLUGIN_META_FILE_NAME,
@@ -156,6 +157,22 @@ describe('PluginManager legacy meta and hash changes', () => {
         const info = (await callInfo(v3Hash)) as Record<string, unknown>;
         assert.equal(info.token, 't1');
         assert.equal(info.cookie, 'legacy');
+    });
+
+    it('updates changed code at the same version, also automatically, and refuses lower versions', async () => {
+        const before = computeHash(pluginCode('1.2.0'));
+        updateCode = `${pluginCode('1.2.0')}\n// changed`;
+        assert.ok(await getDelegate(before));
+        assert.deepEqual(await invoke(IPC_UPDATE_ALL_PLUGINS), { updated: 1, failed: 0 });
+
+        const changed = computeHash(updateCode);
+        assert.ok(await getDelegate(changed));
+
+        // 换回去，后面的用例接着用；更低的版本不换
+        updateCode = pluginCode('1.1.9');
+        assert.equal(((await invoke(IPC_UPDATE_PLUGIN, changed)) as any).upToDate, true);
+        updateCode = pluginCode('1.2.0');
+        assert.equal(((await invoke(IPC_UPDATE_PLUGIN, changed)) as any).success, true);
     });
 
     it('rejects an update that turns into another installed plugin and leaves both intact', async () => {

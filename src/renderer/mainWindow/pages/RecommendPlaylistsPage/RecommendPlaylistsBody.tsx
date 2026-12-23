@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RequestStatus } from '@common/constant';
@@ -23,11 +23,6 @@ export function RecommendPlaylistsBody({ pluginHash }: RecommendPlaylistsBodyPro
     const { tags, status: tagsStatus } = useRecommendTags(pluginHash);
     const [selectedTag, setSelectedTag] = useState<IMedia.IUnique>(DEFAULT_TAG);
     const navigate = useNavigate();
-
-    // 插件切换时重置标签选择
-    useEffect(() => {
-        setSelectedTag(DEFAULT_TAG);
-    }, [pluginHash]);
 
     const {
         sheets: playlists,
