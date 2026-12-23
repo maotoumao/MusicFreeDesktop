@@ -188,8 +188,8 @@ declare namespace IPlugin {
         sourceRedirectPlatform?: string | null;
     };
 
-    /** 插件本次启动内用不了的原因 */
-    export type PluginUnavailableReason = 'loadFailed' | 'parseError' | 'suspended';
+    /** 插件用不了的原因 */
+    export type PluginUnavailableReason = 'loadFailed' | 'parseError';
 
     export type IPluginDelegate = {
         // 除去函数
@@ -199,5 +199,7 @@ declare namespace IPlugin {
         hash: string;
         path: string;
         unavailable?: PluginUnavailableReason;
+        /** 连着卡死、弄崩运行时的次数，有一次调用成功就清零；只作提示，插件照常可用 */
+        failureStreak?: number;
     };
 }

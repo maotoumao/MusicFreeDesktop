@@ -148,7 +148,7 @@ class PluginManager {
                 const hash = this.resolveSourceRedirectHash(plugin.hash);
                 return this.plugins.get(hash)?.instance.platform;
             },
-            onRefuse: () => this.broadcastPlugins(),
+            onStatusChange: () => this.broadcastPlugins(),
         });
 
         // 加载 meta
@@ -623,9 +623,7 @@ class PluginManager {
 
     /** 获取所有插件的 delegate 列表 */
     private getAllPluginDelegates(): IPlugin.IPluginDelegate[] {
-        return [...this.plugins.values()].map(({ delegate, instance }) =>
-            withStatus(delegate, this.runtime.refusalOf(instance.platform)),
-        );
+        return [...this.plugins.values()].map(({ delegate }) => withStatus(delegate, this.runtime));
     }
 
     /** 通过 platform 查找插件 */
@@ -691,7 +689,7 @@ class PluginManager {
         const platform = this.plugins.get(hash)?.instance.platform;
         if (platform === undefined) return;
         if (changed.userVariables) this.runtime.pushUserVariables(platform);
-        if (changed.enabled === false) this.runtime.disable(platform);
+        if (changed.enabled !== undefined) this.runtime.setEnabled(platform, changed.enabled);
     }
 
     /** 安装、更新时替换插件要用到的内部状态（见 pluginUpdate） */

@@ -34,7 +34,6 @@ const METHOD_LABEL_MAP: Record<string, string> = {
 const UNAVAILABLE_LABEL_MAP: Record<IPlugin.PluginUnavailableReason, string> = {
     loadFailed: 'plugin.unavailable_load_failed',
     parseError: 'plugin.unavailable_parse_error',
-    suspended: 'plugin.unavailable_suspended',
 };
 
 /** 提取为模块常量，避免每次渲染创建新的函数引用 */
@@ -181,6 +180,11 @@ const PluginItemInfo = memo(function PluginItemInfo({
                 {plugin.unavailable && (
                     <p className="p-plugin-manager__item-error">
                         {t(UNAVAILABLE_LABEL_MAP[plugin.unavailable])}
+                    </p>
+                )}
+                {!!plugin.failureStreak && (
+                    <p className="p-plugin-manager__item-error">
+                        {t('plugin.failure_streak', { count: plugin.failureStreak })}
                     </p>
                 )}
             </div>

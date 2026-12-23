@@ -20,11 +20,11 @@ interface IPluginRuntimeDeps {
     /** 存储按插件 hash 分，运行时池按 platform 认插件 */
     findHash(platform: string): string | undefined;
     getPlayingPlatform(): string | undefined;
-    onRefuse(): void;
+    onStatusChange(): void;
 }
 
 export function createPluginRuntime(deps: IPluginRuntimeDeps): RuntimePool {
-    const { bridge, storage, appConfigReader, findHash, getPlayingPlatform, onRefuse } = deps;
+    const { bridge, storage, appConfigReader, findHash, getPlayingPlatform, onStatusChange } = deps;
     const pool = new RuntimePool({
         bridge,
         store: {
@@ -41,7 +41,7 @@ export function createPluginRuntime(deps: IPluginRuntimeDeps): RuntimePool {
             verbose: !app.isPackaged,
         }),
         getPlayingPlatform,
-        onRefuse,
+        onStatusChange,
         onLog: (platform, level, args) => console[level](`[plugin:${platform ?? '?'}]`, ...args),
     });
     appConfigReader.onConfigUpdated((patch) => {
@@ -52,13 +52,15 @@ export function createPluginRuntime(deps: IPluginRuntimeDeps): RuntimePool {
 
 const UNAVAILABLE: Partial<Record<PluginRuntimeErrorCode, IPlugin.PluginUnavailableReason>> = {
     SOURCE_ERROR: 'parseError',
-    PLUGIN_SUSPENDED: 'suspended',
 };
 
-/** 本次启动内不再加载的插件，附上给界面看的原因 */
+/** 附上给界面看的状态：用不了的原因，或者连续异常的次数 */
 export function withStatus(
     delegate: IPlugin.IPluginDelegate,
-    refusal: PluginRuntimeErrorCode | undefined,
+    runtime: RuntimePool,
 ): IPlugin.IPluginDelegate {
-    return refusal ? { ...delegate, unavailable: UNAVAILABLE[refusal] ?? 'loadFailed' } : delegate;
+    const refusal = runtime.refusalOf(delegate.platform);
+    if (refusal) return { ...delegate, unavailable: UNAVAILABLE[refusal] ?? 'loadFailed' };
+    const failureStreak = runtime.failureStreakOf(delegate.platform);
+    return failureStreak ? { ...delegate, failureStreak } : delegate;
 }

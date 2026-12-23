@@ -37,7 +37,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 每个插件各有自己的 axios 实例和 CookieJar。后续请求默认自动带上匹配的 Cookie，自己写了 `Cookie` 请求头时以手写的为准。
 - axios 默认超时从 15 秒改为 2 秒。超时和连接被拒绝时统一报 `ERR_NETWORK`，具体原因可从 `cause` 读取。
 - `responseType: 'arraybuffer'` 返回 `ArrayBuffer`，不再是 Node 的 `Buffer`。文本响应按 charset 或 BOM 解码，GBK 网页不再乱码。直接调用 `TextDecoder('gbk')` 改为抛出 `RangeError`。
-- 插件加载仍限时 10 秒，执行中连续 5 秒无响应会被中断并重建实例。一次启动内卡死两次的插件会被停用到下次启动，插件列表会显示原因。
+- 插件加载仍限时 10 秒，执行中连续 5 秒无响应会被中断并重建实例。卡死的插件仍可使用，插件列表会显示连续异常次数。
 - 单次请求最长 120 秒，响应最大 32 MB，方法返回值按估算最大 16 MB。每个主机最多同时请求 5 个，总并发上限为 64。两端差异和完整变更清单见插件开发文档。
 
 ### Added
@@ -65,7 +65,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Each plugin has its own axios instance and cookie jar. Subsequent requests include matching cookies by default. An explicit `Cookie` header takes precedence.
 - The default axios timeout is now 2 seconds, down from 15. Timeouts and refused connections both produce `ERR_NETWORK`. The underlying error is available in `cause`.
 - `responseType: 'arraybuffer'` now returns an `ArrayBuffer` instead of a Node `Buffer`. Text responses are decoded using the charset or BOM, so GBK pages display correctly. Calling `TextDecoder('gbk')` directly now throws a `RangeError`.
-- The load timeout remains 10 seconds. A plugin that stops responding for 5 seconds is interrupted and its instance is recreated. Two hangs in one session disable the plugin until the app restarts, with the reason shown in the plugin list.
+- The load timeout remains 10 seconds. A plugin that stops responding for 5 seconds is interrupted and its instance is recreated. Plugins that hang stay enabled, and the plugin list shows how many times in a row they have failed.
 - Requests are limited to 120 seconds, responses to 32 MB and method return values to an estimated 16 MB. Up to 5 requests per host and 64 in total can run concurrently. See the plugin development docs for platform differences and the full list of changes.
 
 ---
