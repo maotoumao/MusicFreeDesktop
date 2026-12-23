@@ -12,7 +12,7 @@ import path from 'path';
 
 import { mainConfig } from './config/webpack.main.config';
 import { rendererConfig } from './config/webpack.renderer.config';
-import { preloadConfig } from './config/webpack.preload.config';
+import { preloadConfig, sandboxedPreloadConfig } from './config/webpack.preload.config';
 import { workletConfig } from './config/webpack.worklet.config';
 
 /**
@@ -249,7 +249,7 @@ const config: ForgeConfig = {
                             name: 'plugin_host',
                             preload: {
                                 js: './src/infra/pluginHost/preload.ts',
-                                config: preloadConfig,
+                                config: sandboxedPreloadConfig,
                             },
                         },
                     ],
