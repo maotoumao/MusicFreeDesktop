@@ -39,6 +39,7 @@
 
 - 插件必须是**标准 CommonJS** 模块（`module.exports`），在 `vm` 沙箱里运行，`require` 只放行白名单模块。不为非标准写法开口子。
 - 兼容旧插件：能运行时回退就不扫插件源码；兼容分支集中在 `infra/pluginManager/main/` 的 `pluginSandbox.ts` / `pluginPolyfill.ts`，主流程不感知。
+- `infra/pluginHost/` 是插件隔离运行时的宿主（隐藏窗口里的 Worker + 主进程代发网络，还没接到 `pluginManager`），行为与手机端一致：`res/pluginRuntime/`、`main/protocol.ts`、`main/wire.ts` 由 `node scripts/sync-plugin-runtime.mjs <手机仓库>` 从手机仓库 `src/pluginRuntime/` 拷来，要改就改那边再同步；`main/http/` 的规则改动要两边一起改（手机端在 `pluginrt/`）。
 - 插件协议字段是对外契约，不改名、不改含义。IPC 通道名、数据库字段、配置 key 同样不随手改名。
 
 ## 样式与文案

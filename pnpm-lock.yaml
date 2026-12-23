@@ -118,6 +118,9 @@ importers:
             tinykeys:
                 specifier: ^4.0.1
                 version: 4.0.1
+            tough-cookie:
+                specifier: ^6.1.1
+                version: 6.1.1
             webdav:
                 specifier: ^5.10.0
                 version: 5.10.0
@@ -7857,6 +7860,19 @@ packages:
             }
         engines: { node: '>=22' }
 
+    tldts-core@7.6.10:
+        resolution:
+            {
+                integrity: sha512-vzgx1/xfJPXPeq9CsQn1iWvAAlwRiMuy62EXUNo8Sxgb5T2BHKhSt0uFLmx0OCTIECZS5qwaRz1IdolM4UneRA==,
+            }
+
+    tldts@7.6.10:
+        resolution:
+            {
+                integrity: sha512-wtF8fVtodOhD/V/JmDIE9HrE1y6tTaLWlCQXHiJ3C7dMEMQqd6QPVMnY4zHlYaLwHZ27vrNSMkb2HAGgPobH7Q==,
+            }
+        hasBin: true
+
     tmp-promise@3.0.3:
         resolution:
             {
@@ -7903,6 +7919,13 @@ packages:
                 integrity: sha512-dRXchy+C0IgK8WPC6xvCHFRIWYUbqqdEIKPaKo/AcTUNzwLTK6AH7RjdLWsEZcAN/TBdtfUw3PYEgPr5VPr6ww==,
             }
         engines: { node: '>=14.16' }
+
+    tough-cookie@6.1.1:
+        resolution:
+            {
+                integrity: sha512-rc1lW5ADTz0l5vDXcz/9SU9ud2n5c3eNyDHOaQjf1Qxiu6F4s/DcyCDRsRQ1E2jrgxrS9ig3WhK50nZtuoQ0Dw==,
+            }
+        engines: { node: '>=16' }
 
     tree-dump@1.1.0:
         resolution:
@@ -13714,6 +13737,12 @@ snapshots:
 
     tinykeys@4.0.1: {}
 
+    tldts-core@7.6.10: {}
+
+    tldts@7.6.10:
+        dependencies:
+            tldts-core: 7.6.10
+
     tmp-promise@3.0.3:
         dependencies:
             tmp: 0.2.5
@@ -13741,6 +13770,10 @@ snapshots:
             '@borewit/text-codec': 0.2.2
             '@tokenizer/token': 0.3.0
             ieee754: 1.2.1
+
+    tough-cookie@6.1.1:
+        dependencies:
+            tldts: 7.6.10
 
     tree-dump@1.1.0(tslib@2.8.1):
         dependencies:

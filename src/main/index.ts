@@ -19,6 +19,7 @@ import mediaMeta from '@infra/mediaMeta/main';
 import downloadManager from '@infra/downloadManager/main';
 import localMusic from '@infra/localMusic/main';
 import backup from '@infra/backup/main';
+import pluginHost from '@infra/pluginHost/main';
 import effectPack from '@infra/effectPack/main';
 import appTray from '@main/core/appTray';
 import appThumbar from '@main/core/appThumbar';
@@ -85,6 +86,7 @@ if (!gotTheLock) {
 
 setupGlobalContext();
 requestForwarder.setup(windowManager);
+pluginHost.prepare();
 
 // ─── Phase 2: app ready 后按依赖顺序初始化全部 infra ───
 
@@ -122,6 +124,7 @@ async function bootstrapInfra(windowManager: IWindowManager) {
     const mediaMetaProvider = mediaMeta.getProvider();
     const musicItemProvider = playlistManager.getMusicItemProvider();
 
+    pluginHost.setup();
     pluginManager.setup({
         appConfigReader: appConfig,
         mediaMeta: mediaMetaProvider,
@@ -234,6 +237,7 @@ app.on('will-quit', async (event) => {
     requestForwarder.dispose();
     shortCut.dispose();
     pluginManager.dispose();
+    pluginHost.dispose();
     await downloadsSettled;
     await logger.dispose();
     database.dispose(); // 最后关闭 DB

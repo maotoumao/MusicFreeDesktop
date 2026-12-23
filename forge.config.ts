@@ -244,6 +244,14 @@ const config: ForgeConfig = {
                                 config: preloadConfig,
                             },
                         },
+                        // 隐藏的插件宿主窗口：页面由自定义协议提供，这里只打包 preload
+                        {
+                            name: 'plugin_host',
+                            preload: {
+                                js: './src/infra/pluginHost/preload.ts',
+                                config: preloadConfig,
+                            },
+                        },
                     ],
                 },
                 // 音效 AudioWorklet：没有窗口的单独入口，主窗口按 ../audio_effect_worklet/index.js 加载

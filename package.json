@@ -122,6 +122,7 @@
         "sharp": "^0.35.5",
         "taglib-wasm": "2.5.1",
         "tinykeys": "^4.0.1",
+        "tough-cookie": "^6.1.1",
         "webdav": "^5.10.0",
         "yauzl": "^3.4.0",
         "yazl": "^3.3.1"
