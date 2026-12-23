@@ -267,7 +267,7 @@ describe('PluginManager legacy meta and hash changes', () => {
         });
     }
 
-    it('leaves the data to the new file when neither file can be removed', async () => {
+    it('keeps the data with the old file when neither file can be removed', async () => {
         const v3Hash = computeHash(pluginCode('1.2.0'));
         const { path: oldPath } = (await getDelegate(v3Hash))!;
         updateCode = pluginCode('2.2.0');
@@ -280,7 +280,7 @@ describe('PluginManager legacy meta and hash changes', () => {
         fs.rmSync = rmSync;
         assert.equal(result.success, false);
         const storage = readStorageAfterFlush();
-        assert.deepEqual([storage[newHash], storage[v3Hash]], [{ token: 't1' }, { token: 't1' }]);
+        assert.deepEqual([storage[newHash], storage[v3Hash]], [undefined, { token: 't1' }]);
 
         // 还原现场
         const dir = path.join(userData, PLUGIN_DIR_NAME);

@@ -13,7 +13,6 @@ export function writeFileAtomicSync(filePath: string, content: string): void {
  */
 export function readRecordSync<T>(filePath: string): Record<string, T> | null {
     try {
-        if (!fs.existsSync(filePath)) return {};
         const text = fs.readFileSync(filePath, 'utf-8');
         const data = parseRecord<T>(text);
         if (data) return data;
@@ -21,6 +20,7 @@ export function readRecordSync<T>(filePath: string): Record<string, T> | null {
         fs.renameSync(filePath, `${filePath}.broken`);
         return {};
     } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return {};
         console.error(`[PluginManager] Failed to read ${filePath}:`, err);
         return null;
     }

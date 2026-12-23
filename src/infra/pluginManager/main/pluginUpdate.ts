@@ -130,12 +130,12 @@ async function replacePlugin(
 
     const previousMeta = meta[next.hash];
     const rollback = (): void => {
-        // 先撤新文件：它要是删不掉，下次启动会选中它，数据得给它留着
-        fs.rmSync(next.instance._path, { force: true });
         storage.clearPlugin(next.hash);
         if (previousMeta) meta[next.hash] = previousMeta;
         else delete meta[next.hash];
         host.saveMeta();
+        // 删不掉的话下次启动会选中它，到时再接过旧的那份的数据（见 dropDuplicate）
+        fs.rmSync(next.instance._path, { force: true });
     };
     try {
         if (!copyPluginData(host, current.hash, next.hash))
@@ -164,21 +164,21 @@ function copyPluginData({ storage, meta, saveMeta }: IPluginUpdateHost, from: st
 }
 
 /**
- * 启动时同 platform 的文件只留一份，删掉落选的。留下的那份自己没有数据时（比如是用户手工放进来的）接过落选的；
- * 数据没交接成、文件删不掉时先都留着，下次启动再处理
+ * 启动时同 platform 的文件只留一份，删掉落选的。留下的那份没有的存储、用户变量和设置，从落选的接过来
+ * （比如用户手工放进来一份新的）；数据没读到、没存成、文件删不掉时先都留着，下次启动再处理
  */
 export function dropDuplicate(host: IPluginUpdateHost, loser: ILoadedPlugin): void {
     const { storage, meta } = host;
     const kept = host.findPluginByPlatform(loser.instance.platform)!;
-    const hasData = (hash: string) =>
-        Object.keys({ ...storage.getAll(hash), ...meta[hash]?.userVariables }).length > 0;
+    const isEmpty = (record?: object) => !Object.keys(record ?? {}).length;
+    if (isEmpty(storage.getAll(kept.hash))) storage.replaceNamespace(loser.hash, kept.hash);
+    if (meta[loser.hash]) {
+        const { userVariables, ...own } = meta[kept.hash] ?? {};
+        meta[kept.hash] = { ...meta[loser.hash], ...own };
+        if (!isEmpty(userVariables)) meta[kept.hash].userVariables = userVariables;
+    }
+    if (!storage.flush() || !host.saveMeta()) return;
     try {
-        if (hasData(loser.hash) && !hasData(kept.hash)) {
-            const own = meta[kept.hash];
-            if (!copyPluginData(host, loser.hash, kept.hash)) return;
-            // 启用状态、排序用户给它单独设过的话照旧
-            if (own) meta[kept.hash] = { ...meta[kept.hash], ...own };
-        }
         fs.rmSync(loser.instance._path, { force: true });
     } catch (err) {
         console.error('[PluginManager] Failed to remove duplicate plugin:', err);

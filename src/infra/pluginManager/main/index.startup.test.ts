@@ -179,6 +179,39 @@ describe('PluginManager startup', () => {
             });
         });
 
+        it('hands over settings on their own, keeping what the newer copy already has', async () => {
+            write('v2.js', v2);
+            fs.writeFileSync(storageFile(), JSON.stringify({ [h1]: { a: '1' }, [h2]: { b: '2' } }));
+            const old = { order: 9, enabled: false, sourceRedirectPlatform: 'X' };
+            const oldMeta = { ...old, userVariables: { a: '1' } };
+            const metas = { [h1]: oldMeta, [h2]: { order: 3, userVariables: {} } };
+            fs.writeFileSync(metaFile(), JSON.stringify(metas));
+            await start();
+            assert.deepEqual(readJson(storageFile()), { [h2]: { b: '2' } });
+            assert.deepEqual(readJson(metaFile()), { [h2]: { ...oldMeta, order: 3 } });
+        });
+
+        for (const unreadable of ['storage', 'meta']) {
+            it(`keeps both copies while the ${unreadable} cannot be read`, async (t) => {
+                write('v2.js', v2);
+                t.mock.method(console, 'error', () => {});
+                const target = unreadable === 'meta' ? metaFile() : storageFile();
+                const { readFileSync } = fs;
+                const blocked = t.mock.method(fs, 'readFileSync', ((file: string, ...rest: []) => {
+                    if (file === target) throw new Error('EBUSY');
+                    return readFileSync(file, ...rest);
+                }) as typeof fs.readFileSync);
+                await start();
+                blocked.mock.restore();
+                assert.equal(fs.readdirSync(pluginDir()).length, 2);
+
+                await start();
+                assert.deepEqual(readJson(storageFile()), { [h2]: { token: 't' } });
+                assert.deepEqual(readJson(metaFile())[h2].userVariables, { a: '1' });
+                assert.deepEqual(fs.readdirSync(pluginDir()), ['v2.js']);
+            });
+        }
+
         it('never overwrites data it failed to read', async (t) => {
             t.mock.method(console, 'error', () => {});
             const before = [storageFile(), metaFile()].map((it) => fs.readFileSync(it, 'utf-8'));

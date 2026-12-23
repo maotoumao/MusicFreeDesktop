@@ -80,7 +80,7 @@ export class PluginStorage {
         this.scheduleSave();
     }
 
-    /** 立即写入，返回是否都已落盘 */
+    /** 立即写入，返回磁盘上是否就是现在的内容 */
     flush(): boolean {
         if (this.writeTimer) {
             clearTimeout(this.writeTimer);
@@ -89,7 +89,7 @@ export class PluginStorage {
         if (this.dirty) {
             this.saveSync();
         }
-        return !this.dirty;
+        return this.canSave && !this.dirty;
     }
 
     /** 同步保存数据 */
