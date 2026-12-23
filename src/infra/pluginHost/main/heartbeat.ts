@@ -20,6 +20,8 @@ interface IBeat {
 }
 
 interface IHeartbeatOptions {
+    /** 宿主页还没加载完：问了也没人回，不计数 */
+    isWaiting: () => boolean;
     ping: (rt: number) => void;
     onStuck: (rt: number, kind: PluginRuntimeFault) => void;
 }
@@ -67,6 +69,7 @@ export class Heartbeat {
     }
 
     private tick(): void {
+        if (this.options.isWaiting()) return;
         for (const [rt, beat] of [...this.beats]) {
             if (beat.count >= (beat.loading ? MAX_LOAD_BEATS : MAX_MISSED)) {
                 this.options.onStuck(rt, !beat.ready ? 'start' : beat.loading ? 'load' : 'cpu');

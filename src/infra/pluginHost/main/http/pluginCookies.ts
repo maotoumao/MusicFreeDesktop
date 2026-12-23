@@ -6,6 +6,8 @@ import path from 'path';
 import { Cookie, CookieJar, MemoryCookieStore } from 'tough-cookie';
 
 const MAX_COOKIES = 500;
+/** Date 能表示的最大时间 */
+const MAX_DATE = 8.64e15;
 
 /** 插件 id 是插件自己声明的任意字符串，不能直接当文件名 */
 const fileName = (pluginId: string) =>
@@ -66,17 +68,19 @@ export class PluginCookieJar {
     }
 
     save(url: string, received: string[]): void {
-        if (this.discarded) return;
+        if (this.discarded || !received.length) return;
         const persistentCount = () => this.all().filter((cookie) => cookie.isPersistent()).length;
         const before = persistentCount();
         let changed = false;
         for (const text of received) {
             const cookie = this.jar.setCookieSync(text, url, { ignoreError: true });
-            changed ||= !!cookie?.isPersistent();
+            if (!cookie?.isPersistent()) continue;
+            changed = true;
+            // 期限在收到时定死；库自己是从最后一次使用算起，会越用越长
+            cookie.expires = new Date(Math.min(Math.max(cookie.expiryTime(), 0), MAX_DATE));
+            cookie.maxAge = null;
         }
-        const all = this.all();
-        for (const { domain, path, key } of all.slice(0, Math.max(0, all.length - MAX_COOKIES)))
-            void this.store.removeCookie(domain, path, key);
+        this.trim();
         // 落盘的那些被会话 Cookie 顶掉或挤出去时也要写
         if (changed || persistentCount() < before)
             this.saveTimer ??= setTimeout(() => this.flush(), this.saveDelayMs);
@@ -103,6 +107,16 @@ export class PluginCookieJar {
             // 写不进去就只留在内存，下次变化时再试
             console.warn('[PluginCookies] Failed to save cookies:', error);
         }
+    }
+
+    /** 去掉过期的和超出上限的（先丢最早的）；整个重建，库删除时会留下空的路径索引 */
+    private trim(): void {
+        const now = Date.now();
+        const all = this.all();
+        const kept = all.filter((cookie) => cookie.expiryTime() > now).slice(-MAX_COOKIES);
+        if (kept.length === all.length) return;
+        void this.store.removeAllCookies();
+        for (const cookie of kept) void this.store.putCookie(cookie);
     }
 
     private cancelSave(): void {

@@ -44,12 +44,22 @@ export interface IResponseSink {
 
 class TooLargeError extends Error {}
 
+/** 与 axios 自己解压时一样，不计较结尾不完整 */
+const unzip = () =>
+    zlib.createUnzip({
+        flush: zlib.constants.Z_SYNC_FLUSH,
+        finishFlush: zlib.constants.Z_SYNC_FLUSH,
+    });
 const DECODERS = new Map<string, () => Transform>([
-    ['gzip', zlib.createUnzip],
-    ['x-gzip', zlib.createUnzip],
-    ['deflate', zlib.createUnzip],
+    ['gzip', unzip],
+    ['x-gzip', unzip],
+    ['deflate', unzip],
     ['br', zlib.createBrotliDecompress],
 ]);
+
+/** 插件给的数字可能不是数字，比较时会全部失效 */
+const cap = (asked: unknown, max: number) =>
+    Number(asked) >= 0 ? Math.min(Number(asked), max) : max;
 
 const instanceOf = ({ rt, pid, igen }: InstanceKey) => `${rt}/${pid}/${igen}`;
 const taskOf = (rt: number, rid: number) => `${rt}/${rid}`;
@@ -137,7 +147,7 @@ class Task {
         private readonly spec: RequestSpec,
         private readonly context: ITaskContext,
     ) {
-        this.limit = Math.min(spec.maxContentLength ?? Infinity, LARGE_BYTES);
+        this.limit = cap(spec.maxContentLength ?? LARGE_BYTES, LARGE_BYTES);
     }
 
     async run(createHops: () => RequestHops): Promise<void> {
@@ -182,18 +192,18 @@ class Task {
     /** 走一跳；返回是否要继续跟随重定向 */
     private async hop(hops: RequestHops): Promise<boolean> {
         const { method, url, headers, body } = hops.current();
-        const leave = await this.context.queue.enter(url.host, this.controller.signal);
+        const leave = await this.context.queue.enter(url.hostname, this.controller.signal);
         try {
             this.begin();
             const { data, ...response } = await axios.request<IncomingMessage>({
                 method,
                 url: url.href,
-                // 没写的头不让 axios 补默认值；压缩格式与手机端相同
+                // 没写的头不让 axios 补默认值；压缩格式与手机端相同，分段读取要原样的字节
                 headers: {
                     accept: false,
                     'content-type': false,
                     ...headers,
-                    'accept-encoding': 'gzip',
+                    'accept-encoding': headers.range ? 'identity' : 'gzip',
                 },
                 data: body ?? undefined,
                 transformRequest: (raw) => raw,
@@ -203,12 +213,14 @@ class Task {
                 maxBodyLength: Infinity,
                 validateStatus: () => true,
                 timeout: 0,
+                // 用户设了代理就只走它，不让 axios 再去读环境变量里的
+                proxy: axios.defaults.httpAgent ? false : undefined,
                 family: this.spec.family as 4 | 6 | undefined,
                 signal: this.controller.signal,
             });
             if (hops.advance(response.status, response.headers)) {
-                // 读掉剩下的内容，连接才能复用
-                data.on('error', () => {}).resume();
+                // 剩下的内容不要了：接着读的话，慢的会一直占着连接
+                data.on('error', () => {}).destroy();
                 return true;
             }
             const received = this.decode(response.headers, data, response.status);
@@ -230,8 +242,13 @@ class Task {
     private begin(): void {
         if (this.begun) return;
         this.begun = true;
-        const left = this.context.hardLimitMs - (performance.now() - this.submittedAt);
-        if (this.spec.timeout > 0 && this.spec.timeout < left) this.expireAfter(this.spec.timeout);
+        const { timeout } = this.spec;
+        if (timeout > 0 && timeout < this.hardLimitLeft()) this.expireAfter(timeout);
+    }
+
+    /** 硬顶从提交算起，包括响应送出后等确认的时间 */
+    private hardLimitLeft(): number {
+        return this.context.hardLimitMs - (performance.now() - this.submittedAt);
     }
 
     private decode(raw: Record<string, unknown>, stream: IncomingMessage, status: number) {
@@ -293,7 +310,7 @@ class Task {
         if (this.settled) return;
         this.settled = true;
         // 之后只等插件侧确认，插件自己的时限不再适用
-        this.expireAfter(this.context.hardLimitMs);
+        this.expireAfter(this.hardLimitLeft());
         if (this.spec.responseType === 'text') {
             const type = String(response.headers['content-type'] ?? '');
             response.charset = /charset\s*=\s*["']?([^\s;"']+)/i.exec(type)?.[1] ?? '';

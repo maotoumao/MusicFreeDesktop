@@ -36,11 +36,11 @@ for (const name of ['protocol.ts', 'wire.ts']) {
 }
 
 if (mode === '--check') {
-    const changed = [...files].filter(
-        ([file, text]) =>
-            !file.endsWith('SOURCE') && (!existsSync(file) || readFileSync(file, 'utf8') !== text),
+    const left = readdirSync(target).map((name) => join(target, name));
+    const changed = [...new Set([...files.keys(), ...left])].filter(
+        (file) => !existsSync(file) || readFileSync(file, 'utf8') !== files.get(file),
     );
-    changed.forEach(([file]) => console.error(`不一致：${file}`));
+    changed.forEach((file) => console.error(`不一致：${file}`));
     process.exitCode = changed.length ? 1 : 0;
 } else {
     rmSync(target, { recursive: true, force: true });

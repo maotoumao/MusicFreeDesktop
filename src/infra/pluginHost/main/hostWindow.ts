@@ -19,11 +19,15 @@ interface IHostWindowOptions {
     assetDir: string;
     onMessage: (rt: number, output: IWorkerOutput) => void;
     onWorkerError: (rt: number, message: string) => void;
-    /** 窗口没了，里面的 Worker 全部作废；crashed 为 false 表示被正常关闭 */
-    onGone: (crashed: boolean, detail: string) => void;
+    /** 窗口没了，里面的 Worker 全部作废；下次用到时重建 */
+    onCrash: (detail: string) => void;
+    /** 应用要退出了，之后不再建窗口 */
+    onClosed: () => void;
 }
 
 const PAGE = '/host.html';
+/** 页面是本地的空白页，正常几十毫秒 */
+const LOAD_TIMEOUT_MS = 30_000;
 /** Worker 只能执行本协议下的脚本和 eval，不能发任何请求；blob Worker 也建不了 */
 const WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval'";
 const PAGE_CSP = "default-src 'none'; worker-src 'self'";
@@ -33,6 +37,12 @@ export class HostWindow {
     private session: Session | null = null;
     /** 页面还没就绪时先攒着，按顺序补发；null 表示已就绪 */
     private pending: HostCommand[] | null = null;
+    private closed = false;
+
+    /** 渲染进程还没起来，或页面还没加载完 */
+    get isLoading(): boolean {
+        return !!this.pending;
+    }
 
     constructor(private readonly options: IHostWindowOptions) {}
 
@@ -53,24 +63,32 @@ export class HostWindow {
         ipcMain.on(IPC.WORKER_ERROR, (event, rt: number, message: string) => {
             if (fromHost(event)) this.options.onWorkerError(rt, message);
         });
+        // 退出途中再建窗口，应用就退不出去了
+        app.on('before-quit', () => {
+            this.closed = true;
+        });
         // 隐藏窗口也算窗口：别的窗口都关了就跟着关，否则 window-all-closed 不触发，应用退不出去
         if (process.platform !== 'darwin')
             app.on('browser-window-created', (_event, window) => {
                 window.on('closed', () => {
                     const others = BrowserWindow.getAllWindows().filter((item) => item !== window);
-                    if (this.window && others.every((item) => item === this.window)) this.destroy();
+                    if (others.every((item) => item === this.window)) this.destroy();
                 });
             });
     }
 
     send(command: HostCommand): void {
+        if (this.closed) return;
         this.window ??= this.create();
         if (this.pending) this.pending.push(command);
         else this.window.webContents.send(IPC.COMMAND, command);
     }
 
     destroy(): void {
-        if (this.window) this.dismiss(false, 'closed');
+        this.closed = true;
+        if (!this.window) return;
+        this.discard();
+        this.options.onClosed();
     }
 
     private create(): BrowserWindow {
@@ -93,33 +111,39 @@ export class HostWindow {
         const { webContents } = window;
         webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
         webContents.on('will-navigate', (event) => event.preventDefault());
-        webContents.on('render-process-gone', (_event, { reason }) => {
-            if (this.window === window) this.dismiss(true, reason);
-        });
+        const crash = (detail: string) => {
+            if (this.window !== window) return;
+            this.discard();
+            this.options.onCrash(detail);
+        };
+        webContents.on('render-process-gone', (_event, { reason }) => crash(reason));
+        webContents.on('preload-error', (_event, _path, error) => crash(String(error)));
         // 应用退出时系统会先关掉全部窗口
         window.on('closed', () => {
-            if (this.window === window) this.dismiss(false, 'closed');
+            if (this.window === window) this.destroy();
         });
+        const loadTimer = setTimeout(() => crash('page load timeout'), LOAD_TIMEOUT_MS);
         window.loadURL(HOST_ORIGIN + PAGE).then(
             () => {
+                clearTimeout(loadTimer);
                 if (this.window !== window) return;
                 const commands = this.pending;
                 this.pending = null;
                 commands.forEach((command) => webContents.send(IPC.COMMAND, command));
             },
             (error) => {
-                if (this.window === window) this.dismiss(true, String(error));
+                clearTimeout(loadTimer);
+                crash(String(error));
             },
         );
         return window;
     }
 
-    private dismiss(crashed: boolean, detail: string): void {
+    private discard(): void {
         const { window } = this;
         this.window = null;
         this.pending = null;
         if (!window.isDestroyed()) window.destroy();
-        this.options.onGone(crashed, detail);
     }
 
     /** 单独一个只在内存里的 session：除本协议外的请求一律拦掉，权限一律拒绝 */

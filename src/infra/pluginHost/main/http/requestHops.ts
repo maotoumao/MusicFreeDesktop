@@ -99,7 +99,8 @@ export class RequestHops {
             // 地址不能跟：原样交给插件
             return false;
         }
-        if (this.followed++ >= Math.min(maxRedirects, MAX_REDIRECTS))
+        // 不是数字时比较恒为假，仍按上限拦
+        if (this.followed >= MAX_REDIRECTS || this.followed++ >= maxRedirects)
             throw new TooManyRedirectsError();
 
         const next = { ...this.next, url: to, headers: { ...this.next.headers } };
@@ -110,7 +111,7 @@ export class RequestHops {
             delete next.headers['content-type'];
         }
         // 插件手写的 Host 只属于第一跳的地址
-        if (from.host !== to.host) delete next.headers.host;
+        if (from.origin !== to.origin) delete next.headers.host;
         const sameSite = isSameSite(from, to);
         if (!sameSite) this.ownCookie = null;
         // 从 https 退到 http 时也不带，避免明文发出凭据

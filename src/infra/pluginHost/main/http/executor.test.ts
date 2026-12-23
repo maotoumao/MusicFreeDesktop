@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import http from 'node:http';
+import nodeHttp from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import axios from 'axios';
 import { PluginHttpExecutor } from './executor';
 import type { InstanceKey, IPluginRequestError, IPluginResponse } from './executor';
 import { PluginCookies } from './pluginCookies';
@@ -14,11 +15,11 @@ import type { RequestSpec } from '../protocol';
 
 // 与手机端 PluginHttpExecutorTest.kt 对应，两边规则要一致
 
-type Handler = (req: http.IncomingMessage, res: http.ServerResponse, body: string) => void;
+type Handler = (req: nodeHttp.IncomingMessage, res: nodeHttp.ServerResponse, body: string) => void;
 interface IReceived {
     method: string;
     url: string;
-    headers: http.IncomingHttpHeaders;
+    headers: nodeHttp.IncomingHttpHeaders;
     body: string;
 }
 
@@ -29,7 +30,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function serve(t: test.TestContext, handler: Handler) {
     const received: IReceived[] = [];
     const stats = { active: 0, peak: 0 };
-    const server = http.createServer((req, res) => {
+    const server = nodeHttp.createServer((req, res) => {
         stats.peak = Math.max(stats.peak, ++stats.active);
         res.on('close', () => stats.active--);
         const chunks: Buffer[] = [];
@@ -248,7 +249,7 @@ test('一个主机排满不挡别的主机', async (t) => {
     const fast = await serve(t, (_req, res) => res.end('ok'));
     const http = create(t);
     for (let i = 0; i < 20; i++) http.send(slow.url);
-    http.send(fast.url);
+    http.send(fast.url.replace('127.0.0.1', 'localhost'));
     assert.equal((await http.response()).text, 'ok');
     http.executor.revoke(ME);
 });
@@ -456,4 +457,81 @@ test('Cookie 落盘：带期限的重启后还在，会话的不在，清除后�
     assert.deepEqual(names(new PluginCookies(directory)), ['last']);
     fs.writeFileSync(path.join(directory, fs.readdirSync(directory)[0]), '{broken');
     assert.deepEqual(names(new PluginCookies(directory)), []);
+});
+
+test('Cookie 的 Max-Age 从收到时算起，不因使用而延长', async (t) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mf-plugin-cookies-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const url = 'https://a.com/';
+    const jar = new PluginCookies(directory).jar('p');
+    t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 });
+    jar.save(url, ['a=1; Max-Age=60', 'forever=1; Max-Age=99999999999999999', 'session=1']);
+    t.mock.timers.tick(40_000);
+    assert.equal(jar.match(url).length, 3);
+    t.mock.timers.tick(30_000);
+    assert.deepEqual(
+        jar.match(url).map((cookie) => cookie.key),
+        ['forever', 'session'],
+    );
+    jar.discard();
+});
+
+test('Cookie 满了只挤掉最早的，删除指令不占位置', (t) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mf-plugin-cookies-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const url = 'https://a.com/';
+    const jar = new PluginCookies(directory).jar('p');
+    const names = () => jar.match(url).map((cookie) => cookie.key);
+    for (let i = 0; i < 500; i++) jar.save(url, [`k${i}=1`]);
+    jar.save(url, ['missing=1; Max-Age=0']);
+    assert.equal(names().length, 500);
+    jar.save(url, ['new=1']);
+    assert.deepEqual([names().length, names()[0]], [500, 'k1']);
+});
+
+test('分段读取不压缩；走应用代理时不看环境变量', async (t) => {
+    const server = await serve(t, (_req, res) => res.end('ok'));
+    const http = create(t);
+    http.send(server.url, { headers: { Range: 'bytes=0-1' } });
+    await http.response();
+    assert.equal(server.received[0].headers['accept-encoding'], 'identity');
+
+    const envProxy = await serve(t, (_req, res) => res.end('env'));
+    process.env.http_proxy = envProxy.url;
+    axios.defaults.httpAgent = new nodeHttp.Agent();
+    t.after(() => {
+        delete process.env.http_proxy;
+        axios.defaults.httpAgent = undefined;
+    });
+    http.send(server.url);
+    assert.equal((await http.response()).text, 'ok');
+});
+
+test('重定向后不再读上一跳剩下的内容', async (t) => {
+    let closed = false;
+    const server = await serve(t, (req, res) => {
+        if (req.url !== '/slow') return void res.end('end');
+        res.on('close', () => (closed = true));
+        res.writeHead(302, { location: '/' }).write('x');
+    });
+    const http = create(t);
+    http.send(`${server.url}/slow`);
+    assert.equal((await http.next())?.response?.status, 200);
+    await sleep(50);
+    assert.ok(closed);
+});
+
+test('字段不成样子时上限照样有效，不抛错', async (t) => {
+    const server = await serve(t, (_req, res) => {
+        res.writeHead(200, { 'content-length': 33 << 20 }).write('x');
+    });
+    const loop = await serve(t, (_req, res) => res.writeHead(302, { location: '/' }).end());
+    const http = create(t);
+    const bad = (spec: object) => spec as Partial<RequestSpec>;
+    http.send(server.url, bad({ maxContentLength: 'abc' }));
+    assert.equal((await http.failure()).code, 'ERR_BAD_RESPONSE');
+    http.send(loop.url, bad({ maxRedirects: {} }));
+    assert.equal((await http.failure()).code, 'ERR_FR_TOO_MANY_REDIRECTS');
+    http.send(server.url, bad({ headers: null, method: 5 }));
+    assert.equal((await http.failure()).code, 'ERR_NETWORK');
 });

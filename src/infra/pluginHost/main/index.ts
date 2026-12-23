@@ -33,6 +33,7 @@ export class PluginHost {
     private cookies: PluginCookies;
     private http: PluginHttpExecutor;
     private readonly heartbeat = new Heartbeat({
+        isWaiting: () => this.window.isLoading,
         ping: (rt) => this.post(rt, { t: 'ping', seq: HEARTBEAT_SEQ }),
         onStuck: (rt, kind) => this.fail(rt, kind, 'not responding'),
     });
@@ -56,10 +57,10 @@ export class PluginHost {
             assetDir: path.join(appPath.res, 'pluginRuntime'),
             onMessage: (rt, output) => this.receive(rt, output),
             onWorkerError: (rt, message) => this.onWorkerError(rt, message),
-            onGone: (crashed, detail) => {
-                for (const rt of [...this.runners.keys()])
-                    this.fail(rt, 'crash', detail, crashed ? this.runners.get(rt) : RUNTIME_ID);
+            onCrash: (detail) => {
+                for (const rt of [...this.runners.keys()]) this.fail(rt, 'crash', detail);
             },
+            onClosed: () => this.releaseAll(),
         });
         this.window.setup();
         this.heartbeat.setup();
@@ -100,7 +101,7 @@ export class PluginHost {
     }
 
     dispose(): void {
-        for (const rt of [...this.runners.keys()]) this.release(rt);
+        this.releaseAll();
         // 没拿到单实例锁时还没 setup 就退出
         this.window?.destroy();
         this.cookies?.flush();
@@ -115,7 +116,16 @@ export class PluginHost {
         });
     }
 
-    private receive(rt: number, { pid, igen, json, binary }: IWorkerOutput): void {
+    /** 消息内容都由插件控制：不成样子的丢掉，不能让异常冒到主进程 */
+    private receive(rt: number, output: IWorkerOutput): void {
+        try {
+            this.dispatch(rt, output);
+        } catch (error) {
+            console.warn('[PluginHost] Dropped a malformed message:', error);
+        }
+    }
+
+    private dispatch(rt: number, { pid, igen, json, binary }: IWorkerOutput): void {
         // 已销毁的运行时的迟到消息
         if (!this.runners.has(rt)) return;
         const from: InstanceKey = { rt, pid, igen };
@@ -123,14 +133,9 @@ export class PluginHost {
         if (!message) return;
         switch (message.t) {
             case 'request': {
-                const body = binary ?? message.body;
-                this.http.execute(
-                    from,
-                    message.rid,
-                    message,
-                    body === null ? null : Buffer.from(body as string),
-                );
-                return;
+                const { rid, body } = message;
+                const text = typeof body === 'string' ? Buffer.from(body) : null;
+                return this.http.execute(from, rid, message, binary ? Buffer.from(binary) : text);
             }
             case 'abort':
                 return this.http.abort(rt, message.rid);
@@ -174,6 +179,10 @@ export class PluginHost {
         if (kind === 'crash') this.release(rt);
         else this.close(rt);
         this.listener?.onFault(rt, kind, by, detail);
+    }
+
+    private releaseAll(): void {
+        for (const rt of [...this.runners.keys()]) this.release(rt);
     }
 
     private release(rt: number): boolean {
