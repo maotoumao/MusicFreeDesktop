@@ -75,13 +75,8 @@ export function toInternalHints(hints: unknown): Record<string, string[]> | unde
 /** 插件声明的搜索类型 → 桌面端使用的类型（旧插件的 'sheet' 记作 'playlist'），去重 */
 export function toInternalSearchTypes(types: unknown): string[] | undefined {
     if (!Array.isArray(types)) return undefined;
-    const out: string[] = [];
-    for (const type of types) {
-        if (typeof type !== 'string') continue;
-        const internal = type === 'sheet' ? 'playlist' : type;
-        if (!out.includes(internal)) out.push(internal);
-    }
-    return out;
+    const names = types.filter((type): type is string => typeof type === 'string');
+    return [...new Set(names.map((type) => (type === 'sheet' ? 'playlist' : type)))];
 }
 
 /**

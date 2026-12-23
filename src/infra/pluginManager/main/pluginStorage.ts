@@ -10,7 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 import { PLUGIN_STORAGE_DIR_NAME, PLUGIN_STORAGE_FILE_NAME } from '../common/constant';
-import { writeFileAtomicSync } from './writeFileAtomic';
+import { readRecordSync, writeFileAtomicSync } from './dataFile';
 
 /** 存储格式：{ [pluginHash]: { [key]: value } } */
 type StorageData = Record<string, Record<string, string>>;
@@ -20,6 +20,8 @@ const DEBOUNCE_MS = 500;
 export class PluginStorage {
     private data: StorageData = {};
     private filePath: string;
+    /** 原有数据没读出来时不能写，否则会盖掉全部插件的数据 */
+    private canSave: boolean;
     private dirty = false;
     private writeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -32,8 +34,9 @@ export class PluginStorage {
             fs.mkdirSync(dir, { recursive: true });
         }
 
-        // 同步加载现有数据
-        this.loadSync();
+        const data = readRecordSync<Record<string, string>>(this.filePath);
+        this.data = data ?? {};
+        this.canSave = data !== null;
     }
 
     /** 插件的全部数据；旧版没有拦非字符串的值，转成 JSON 文本 */
@@ -89,21 +92,9 @@ export class PluginStorage {
         return !this.dirty;
     }
 
-    /** 同步加载数据 */
-    private loadSync(): void {
-        try {
-            if (fs.existsSync(this.filePath)) {
-                const raw = fs.readFileSync(this.filePath, 'utf-8');
-                this.data = JSON.parse(raw) ?? {};
-            }
-        } catch (err) {
-            console.error('[PluginStorage] Failed to load storage:', err);
-            this.data = {};
-        }
-    }
-
     /** 同步保存数据 */
     private saveSync(): void {
+        if (!this.canSave) return;
         try {
             writeFileAtomicSync(this.filePath, JSON.stringify(this.data));
             this.dirty = false;

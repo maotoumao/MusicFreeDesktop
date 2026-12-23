@@ -13,7 +13,7 @@ import {
     type RuntimePool,
 } from '@infra/pluginHost/main/host/runtimePool';
 import { computeHash, createLoadedPlugin, type ILoadedPlugin } from './loadedPlugin';
-import { writeFileAtomicSync } from './writeFileAtomic';
+import { writeFileAtomicSync } from './dataFile';
 
 /** 正在写、还没改名的插件文件 */
 export const TEMP_SUFFIX = '.js.tmp';
@@ -50,7 +50,8 @@ export async function readInstalledPlugins(
             // 内容相同的文件只认一个
             if (seen.has(hash)) return null;
             seen.add(hash);
-            const probed = cache[hash] ?? (await runtime.probe(code));
+            const cached = isProbeResult(cache[hash]) ? cache[hash] : undefined;
+            const probed = cached ?? (await runtime.probe(code));
             const plugin = createLoadedPlugin(runtime, probed, hash, filePath);
             if (!isReserved(plugin.instance.platform)) return plugin;
             console.error(`[PluginManager] ${name} uses a reserved platform`);
@@ -63,10 +64,11 @@ export async function readInstalledPlugins(
     };
 
     for (const name of names)
-        if (name.endsWith(TEMP_SUFFIX)) fs.rmSync(path.join(dir, name), { force: true });
+        if (name.endsWith(TEMP_SUFFIX))
+            await fs.promises.rm(path.join(dir, name), { force: true }).catch(console.error);
     const found = await Promise.all(names.filter((name) => name.endsWith('.js')).map(read));
 
-    // 更新到一半被杀会留下新旧两份，数据都完整：留版本高的，分不出高低时留缓存里已有的
+    // 更新到一半被杀会留下新旧两份，用户也可能手工放进来一份：留版本高的，分不出高低时留缓存里已有的
     const winners = new Map<string, ILoadedPlugin>();
     const losers: ILoadedPlugin[] = [];
     for (const plugin of found) {
@@ -92,6 +94,16 @@ function isBetter(plugin: ILoadedPlugin, rival: ILoadedPlugin, cache: ProbeCache
         // 缺版本号或写得不规范
     }
     return !!cache[plugin.hash] && !cache[rival.hash];
+}
+
+const isProbeResult = (it?: LoadedPlugin): boolean =>
+    typeof it?.meta?.platform === 'string' && Array.isArray(it.supportedMethods);
+
+/** 正式加载前读源码；登记之后文件被换过的不能用，用户变量和存储是给原来那份的 */
+export async function readPluginSource({ hash, instance }: ILoadedPlugin): Promise<string> {
+    const code = await fs.promises.readFile(instance._path, 'utf-8');
+    if (computeHash(code) !== hash) throw new Error('Plugin file has changed');
+    return code;
 }
 
 /** 缓存随时可以重建：读不出来、格式不对都当作没有 */

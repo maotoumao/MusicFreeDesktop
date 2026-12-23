@@ -1,5 +1,5 @@
 /** 启动时读取已安装的插件：代码没变的不执行，重复的留一份，坏的不影响别的 */
-import { after, before, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
@@ -83,7 +83,9 @@ describe('PluginManager startup', () => {
         const second = await start();
         assert.deepEqual(second.names, first.names);
         assert.deepEqual(second.host.loads, []);
-        assert.deepEqual(second.plugins, first.plugins);
+        // 内容相同的两个文件，先读完的那个被认下来，路径可能不同
+        const withoutPath = (it: IPlugin.IPluginDelegate) => ({ ...it, path: '' });
+        assert.deepEqual(second.plugins.map(withoutPath), first.plugins.map(withoutPath));
 
         // 缓存命中的插件首次调用时加载
         const { hash } = second.plugins.find((it) => it.platform === 'A')!;
@@ -135,5 +137,76 @@ describe('PluginManager startup', () => {
             return computeHash(fs.readFileSync(path.join(pluginDir(), name), 'utf-8'));
         });
         assert.deepEqual([...new Set(files)].sort(), kept);
+    });
+
+    describe('duplicates and unreadable data', () => {
+        const storageFile = () =>
+            path.join(userData, PLUGIN_STORAGE_DIR_NAME, PLUGIN_STORAGE_FILE_NAME);
+        const metaFile = () => path.join(userData, PLUGIN_META_FILE_NAME);
+        const readJson = (file: string) => JSON.parse(fs.readFileSync(file, 'utf-8'));
+        const [v1, v2] = [code('D', '1.0.0'), code('D', '2.0.0')];
+        const [h1, h2] = [v1, v2].map(computeHash);
+
+        beforeEach(() => {
+            fs.rmSync(userData, { recursive: true, force: true });
+            fs.mkdirSync(pluginDir(), { recursive: true });
+            fs.mkdirSync(path.dirname(storageFile()));
+            write('v1.js', v1);
+            fs.writeFileSync(storageFile(), JSON.stringify({ [h1]: { token: 't' } }));
+            fs.writeFileSync(metaFile(), JSON.stringify({ [h1]: { userVariables: { a: '1' } } }));
+        });
+
+        it('hands the data over when the newer copy has none', async () => {
+            write('v2.js', v2);
+            assert.deepEqual((await start()).names, ['D@2.0.0', '本地@undefined']);
+            assert.deepEqual(readJson(storageFile()), { [h2]: { token: 't' } });
+            assert.deepEqual(readJson(metaFile())[h2].userVariables, { a: '1' });
+            assert.deepEqual(fs.readdirSync(pluginDir()), ['v2.js']);
+        });
+
+        it('keeps both copies of the data while the older file cannot be removed', async (t) => {
+            write('v2.js', v2);
+            t.mock.method(console, 'error', () => {});
+            const rmSync = fs.rmSync;
+            t.mock.method(fs, 'rmSync', (file: string, options: object) => {
+                if (file.endsWith('v1.js')) throw new Error('EBUSY');
+                rmSync(file, options);
+            });
+            assert.deepEqual((await start()).names, ['D@2.0.0', '本地@undefined']);
+            assert.deepEqual(readJson(storageFile()), {
+                [h1]: { token: 't' },
+                [h2]: { token: 't' },
+            });
+        });
+
+        it('never overwrites data it failed to read', async (t) => {
+            t.mock.method(console, 'error', () => {});
+            const before = [storageFile(), metaFile()].map((it) => fs.readFileSync(it, 'utf-8'));
+            const readFileSync = fs.readFileSync;
+            const blocked = t.mock.method(fs, 'readFileSync', ((file: string, ...rest: []) => {
+                if (file === storageFile() || file === metaFile()) throw new Error('EBUSY');
+                return readFileSync(file, ...rest);
+            }) as typeof fs.readFileSync);
+            assert.deepEqual((await start()).names, ['D@1.0.0', '本地@undefined']);
+            blocked.mock.restore();
+            const after = [storageFile(), metaFile()].map((it) => fs.readFileSync(it, 'utf-8'));
+            assert.deepEqual(after, before);
+        });
+
+        it('sets a broken data file aside and starts over', async (t) => {
+            t.mock.method(console, 'error', () => {});
+            fs.writeFileSync(storageFile(), '{"a');
+            assert.deepEqual((await start()).names, ['D@1.0.0', '本地@undefined']);
+            assert.equal(fs.readFileSync(`${storageFile()}.broken`, 'utf-8'), '{"a');
+        });
+
+        it('refuses to run a file that changed after it was registered', async (t) => {
+            t.mock.method(console, 'error', () => {});
+            const { host } = await start();
+            write('v1.js', v2);
+            const params = { hash: h1, method: 'getMusicInfo', args: [{ id: '1' }] };
+            await assert.rejects(async () => invoke(IPC_CALL_PLUGIN_METHOD, params));
+            assert.deepEqual(host.loads, [v1]);
+        });
     });
 });

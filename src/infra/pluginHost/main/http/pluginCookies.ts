@@ -89,7 +89,11 @@ export class PluginCookieJar {
     discard(): void {
         this.discarded = true;
         this.cancelSave();
-        fs.rmSync(this.file, { force: true });
+        try {
+            fs.rmSync(this.file, { force: true });
+        } catch (err) {
+            console.error('[PluginCookies] Failed to remove cookies:', err);
+        }
     }
 
     flush(): void {

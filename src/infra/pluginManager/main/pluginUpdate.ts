@@ -18,7 +18,7 @@ import type { PluginStorage } from './pluginStorage';
 /** PluginManager 交给替换流程的内部状态 */
 export interface IPluginUpdateHost {
     runtime: Pick<RuntimePool, 'probe' | 'drain' | 'call'>;
-    /** 已登记的插件，只读；增删走 addPlugin / dropPlugin */
+    /** 已登记的插件，只读；登记走 addPlugin */
     plugins: ReadonlyMap<string, ILoadedPlugin>;
     storage: PluginStorage;
     pluginBasePath: string;
@@ -122,25 +122,24 @@ async function replacePlugin(
     // 等旧实例写过的存储都收到
     await host.runtime.drain(current.instance.platform);
 
-    // 以下到替换完成都是同步执行。前面等待期间插件可能已被卸载或被另一次更新替换
+    // 以下到替换完成都是同步执行。前面等待期间同一份可能已经装好，插件也可能已被卸载或被另一次更新替换
+    if (host.plugins.has(next.hash)) return { success: false, upToDate: true };
     if (host.plugins.get(current.hash) !== current) {
         return { success: false, message: 'Plugin not found' };
     }
 
     const previousMeta = meta[next.hash];
     const rollback = (): void => {
+        // 先撤新文件：它要是删不掉，下次启动会选中它，数据得给它留着
+        fs.rmSync(next.instance._path, { force: true });
         storage.clearPlugin(next.hash);
         if (previousMeta) meta[next.hash] = previousMeta;
         else delete meta[next.hash];
         host.saveMeta();
-        fs.rmSync(next.instance._path, { force: true });
     };
     try {
-        storage.replaceNamespace(current.hash, next.hash);
-        // meta 整份沿用正在用的；新 hash 下残留的旧 meta 丢弃，不能补进来
-        if (meta[current.hash]) meta[next.hash] = { ...meta[current.hash] };
-        else delete meta[next.hash];
-        if (!storage.flush() || !host.saveMeta()) throw new Error('Failed to save plugin data');
+        if (!copyPluginData(host, current.hash, next.hash))
+            throw new Error('Failed to save plugin data');
 
         writePluginFile(next, code);
         fs.rmSync(current.instance._path, { force: true });
@@ -154,6 +153,40 @@ async function replacePlugin(
     host.saveMeta();
     host.addPlugin(next);
     return { success: true };
+}
+
+/** 把数据整份交给另一个 hash，返回是否都已落盘；对方原有的丢弃，不能混进来 */
+function copyPluginData({ storage, meta, saveMeta }: IPluginUpdateHost, from: string, to: string) {
+    storage.replaceNamespace(from, to);
+    if (meta[from]) meta[to] = { ...meta[from] };
+    else delete meta[to];
+    return storage.flush() && saveMeta();
+}
+
+/**
+ * 启动时同 platform 的文件只留一份，删掉落选的。留下的那份自己没有数据时（比如是用户手工放进来的）接过落选的；
+ * 数据没交接成、文件删不掉时先都留着，下次启动再处理
+ */
+export function dropDuplicate(host: IPluginUpdateHost, loser: ILoadedPlugin): void {
+    const { storage, meta } = host;
+    const kept = host.findPluginByPlatform(loser.instance.platform)!;
+    const hasData = (hash: string) =>
+        Object.keys({ ...storage.getAll(hash), ...meta[hash]?.userVariables }).length > 0;
+    try {
+        if (hasData(loser.hash) && !hasData(kept.hash)) {
+            const own = meta[kept.hash];
+            if (!copyPluginData(host, loser.hash, kept.hash)) return;
+            // 启用状态、排序用户给它单独设过的话照旧
+            if (own) meta[kept.hash] = { ...meta[kept.hash], ...own };
+        }
+        fs.rmSync(loser.instance._path, { force: true });
+    } catch (err) {
+        console.error('[PluginManager] Failed to remove duplicate plugin:', err);
+        return;
+    }
+    storage.clearPlugin(loser.hash);
+    delete meta[loser.hash];
+    host.saveMeta();
 }
 
 /** 先写临时文件再改名：启动时扫描到的 .js 一定是完整的 */

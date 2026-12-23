@@ -267,6 +267,31 @@ describe('PluginManager legacy meta and hash changes', () => {
         });
     }
 
+    it('leaves the data to the new file when neither file can be removed', async () => {
+        const v3Hash = computeHash(pluginCode('1.2.0'));
+        const { path: oldPath } = (await getDelegate(v3Hash))!;
+        updateCode = pluginCode('2.2.0');
+        const newHash = computeHash(updateCode);
+        const { rmSync } = fs;
+        fs.rmSync = () => {
+            throw new Error('EBUSY');
+        };
+        const result = (await invoke(IPC_UPDATE_PLUGIN, v3Hash)) as { success: boolean };
+        fs.rmSync = rmSync;
+        assert.equal(result.success, false);
+        const storage = readStorageAfterFlush();
+        assert.deepEqual([storage[newHash], storage[v3Hash]], [{ token: 't1' }, { token: 't1' }]);
+
+        // 还原现场
+        const dir = path.join(userData, PLUGIN_DIR_NAME);
+        for (const name of fs.readdirSync(dir)) {
+            const file = path.join(dir, name);
+            if (file !== oldPath && computeHash(fs.readFileSync(file, 'utf-8')) === newHash) {
+                fs.rmSync(file);
+            }
+        }
+    });
+
     it('ignores exported fields the host does not read, even unserializable ones', async () => {
         const file = path.join(userData, 'cyclic.js');
         fs.writeFileSync(
@@ -351,5 +376,18 @@ describe('PluginManager legacy meta and hash changes', () => {
         assert.deepEqual(meta[computeHash(code)].userVariables, { cookie: 'legacy' });
         // 正在用的插件没设的字段按默认值处理，不能被残留的 meta 补上
         assert.equal(meta[computeHash(code)].sourceRedirectPlatform, undefined);
+    });
+
+    it('keeps the data when the same new version is installed twice at once', async () => {
+        const code = pluginCode('5.0.0');
+        const files = ['x.js', 'y.js'].map((name) => path.join(userData, name));
+        for (const file of files) fs.writeFileSync(file, code);
+        const results = (await Promise.all(
+            files.map((file) => invoke(IPC_INSTALL_PLUGIN, file)),
+        )) as { success: boolean }[];
+        assert.deepEqual(results.map((it) => it.success).sort(), [false, true]);
+        const meta = (await invoke(IPC_GET_ALL_PLUGIN_META)) as Record<string, any>;
+        assert.deepEqual(meta[computeHash(code)].userVariables, { cookie: 'legacy' });
+        assert.equal(readStorageAfterFlush()[computeHash(code)].token, 't1');
     });
 });

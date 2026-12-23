@@ -43,7 +43,12 @@ import {
     PLUGIN_META_FILE_NAME,
 } from '../common/constant';
 import { computeHash, extractPluginDelegate, type ILoadedPlugin } from './loadedPlugin';
-import { readInstalledPlugins, readProbeCache, writePluginCache } from './pluginLoader';
+import {
+    readInstalledPlugins,
+    readPluginSource,
+    readProbeCache,
+    writePluginCache,
+} from './pluginLoader';
 import { createPluginRuntime } from './pluginRuntime';
 import { PluginStorage } from './pluginStorage';
 import { methodNormalizers, toInternalMethodName, toPluginSearchType } from './normalizer';
@@ -53,8 +58,13 @@ import type { IMusicItemProvider } from '@appTypes/infra/playlist';
 import { getLyricAdapter, type IGetLyricParams } from './getLyricAdapter';
 import { getMediaSourceAdapter, type IGetMediaSourceAdapterParams } from './getMediaSourceAdapter';
 import { importLegacyMeta } from './legacyPluginMeta';
-import { applyPluginUpdate, installPluginCode, type IPluginUpdateHost } from './pluginUpdate';
-import { writeFileAtomicSync } from './writeFileAtomic';
+import {
+    applyPluginUpdate,
+    dropDuplicate,
+    installPluginCode,
+    type IPluginUpdateHost,
+} from './pluginUpdate';
+import { readRecordSync, writeFileAtomicSync } from './dataFile';
 
 /** 是否为 http(s) 地址（与安装时判断远程地址的方式一致） */
 function isHttpUrl(value: string): boolean {
@@ -78,6 +88,8 @@ class PluginManager {
 
     /** 插件 meta（排序、用户变量） */
     private pluginMeta: IPluginMetaAll = {};
+    /** 原有 meta 没读出来时不能写，否则会盖掉全部插件的设置 */
+    private canSaveMeta = true;
 
     /** 插件目录路径 */
     private pluginBasePath = '';
@@ -316,7 +328,7 @@ class PluginManager {
                 (platform) => this.builtinPlugins.has(platform),
             );
             for (const plugin of plugins) this.addPlugin(plugin);
-            for (const plugin of losers) this.deletePluginData(plugin);
+            for (const plugin of losers) dropDuplicate(this.updateHost, plugin);
 
             console.log(`[PluginManager] Loaded ${this.plugins.size} plugins`);
 
@@ -346,7 +358,7 @@ class PluginManager {
         this.runtime.register({
             platform: instance.platform,
             hash,
-            readSource: () => fs.promises.readFile(instance._path, 'utf-8'),
+            readSource: () => readPluginSource(plugin),
             getUserVariables: () => this.pluginMeta[hash]?.userVariables ?? {},
         });
     }
@@ -541,14 +553,10 @@ class PluginManager {
     /** 停掉插件，删除它的文件和全部数据（不保存 meta、不广播） */
     private removePlugin(loaded: ILoadedPlugin): void {
         this.runtime.remove(loaded.instance.platform);
-        this.deletePluginData(loaded);
-        this.plugins.delete(loaded.hash);
-    }
-
-    private deletePluginData(loaded: ILoadedPlugin): void {
         this.removePluginFile(loaded);
         this.pluginStorage?.clearPlugin(loaded.hash);
         delete this.pluginMeta[loaded.hash];
+        this.plugins.delete(loaded.hash);
     }
 
     /** 更新单个插件：先下载验证新版本，成功后再替换旧版本 */
@@ -702,19 +710,14 @@ class PluginManager {
 
     /** 加载 meta */
     private loadMeta(): void {
-        try {
-            if (fs.existsSync(this.metaPath)) {
-                const raw = fs.readFileSync(this.metaPath, 'utf-8');
-                this.pluginMeta = JSON.parse(raw) ?? {};
-            }
-        } catch (err) {
-            console.error('[PluginManager] Failed to load plugin meta:', err);
-            this.pluginMeta = {};
-        }
+        const meta = readRecordSync<IPlugin.IPluginMeta>(this.metaPath);
+        this.pluginMeta = meta ?? {};
+        this.canSaveMeta = meta !== null;
     }
 
     /** 保存 meta，返回是否写入成功 */
     private saveMeta(): boolean {
+        if (!this.canSaveMeta) return false;
         try {
             writeFileAtomicSync(this.metaPath, JSON.stringify(this.pluginMeta));
             return true;
