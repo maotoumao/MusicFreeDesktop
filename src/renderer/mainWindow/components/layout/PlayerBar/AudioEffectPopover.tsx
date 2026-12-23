@@ -3,7 +3,8 @@
 // ============================================================================
 //
 // 面板先显示「均衡器」「音效」两行当前选择，点进去在同一个面板里换成选项列表，选完回到两行；
-// 最后一行「打开音效页」进音效页（在详情页里会先收起详情页）。只切预设，不放曲线、滑块、旋钮和导入导出。
+// 「音量提升」一行直接拖；最后一行「打开音效页」进音效页（在详情页里会先收起详情页）。
+// 其余只切预设，不放曲线、均衡滑块、旋钮和导入导出。
 // 引擎是懒加载的：点按钮时还没加载就先加载，就绪后再弹面板；不可用（或加载失败）直接进音效页，由页面解释。
 // 面板从按钮上方弹出、右边与按钮对齐；Esc、点外面、Tab 移出面板都会关闭。
 
@@ -24,6 +25,7 @@ import {
     type IAudioEffectPreset,
 } from '@renderer/mainWindow/core/audioEffect/hooks';
 import { presetLabel } from '@renderer/mainWindow/core/audioEffect/presetLabel';
+import { VolumeBoostSlider } from '@renderer/mainWindow/components/business/VolumeBoostSlider';
 import { RoutePaths } from '@renderer/mainWindow/routes';
 import {
     closeFullscreenPlayer,
@@ -188,6 +190,7 @@ function QuickPanelBody({ onOpenPage }: { onOpenPage: () => void }) {
                             />
                         </button>
                     ))}
+                    <VolumeBoostSlider className="l-audio-effect-popover__boost" />
                     <div className="l-audio-effect-popover__divider" />
                     <button
                         type="button"

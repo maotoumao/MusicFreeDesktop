@@ -5,6 +5,7 @@ import { GRAPHIC_EQ } from '@common/audioEffect/limits';
 import { nodesResponseDb } from '@common/audioEffect/response';
 import audioEffect from '@renderer/mainWindow/core/audioEffect';
 import { useEqPresets, useEqualizer } from '@renderer/mainWindow/core/audioEffect/hooks';
+import { VolumeBoostSlider } from '@renderer/mainWindow/components/business/VolumeBoostSlider';
 import { Chip } from '@renderer/mainWindow/components/ui/Chip';
 import { freqLabel, presetLabel } from '@renderer/mainWindow/core/audioEffect/presetLabel';
 import { BandSlider } from './BandSlider';
@@ -17,9 +18,10 @@ interface EqualizerCardProps {
 }
 
 /**
- * EqualizerCard — 均衡器：预设选择、频响曲线、10 段滑块
+ * EqualizerCard — 均衡器：预设选择、频响曲线、10 段滑块，底部是音量提升
  *
  * 选着音效包里的均衡预设（参数均衡）时，滑块停用并显示预设曲线在各频段的增益；选「自定义」才能逐段调。
+ * 音量提升与均衡预设无关，选着什么预设都能调。
  */
 export function EqualizerCard({ disabled }: EqualizerCardProps) {
     const { t } = useTranslation();
@@ -89,6 +91,11 @@ export function EqualizerCard({ disabled }: EqualizerCardProps) {
             {isPackPreset && (
                 <div className="p-audio-effect__hint">{t('audio_effect.pack_preset_hint')}</div>
             )}
+
+            <div className="p-audio-effect__boost">
+                <VolumeBoostSlider disabled={disabled} />
+                <div className="p-audio-effect__hint">{t('audio_effect.volume_boost_hint')}</div>
+            </div>
         </SectionCard>
     );
 }

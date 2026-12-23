@@ -63,6 +63,8 @@ interface _IAppConfig {
     'audioEffect.eq': IAudioEffectEqConfig;
     /** 音效 */
     'audioEffect.effect': IAudioEffectEffectConfig;
+    /** 音量提升（dB，0 = 关闭） */
+    'audioEffect.boost': number;
     /** 已安装音效包索引（缓存，可由 fx/packs 原文件重建） */
     'audioEffect.packs': IInstalledEffectPack[];
 

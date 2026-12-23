@@ -254,6 +254,14 @@
         transform: translate(-50%, 50%);
     }
 
+    // ── 音量提升 ──
+
+    &__boost {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+
     // ── 旋钮 ──
 
     &__knobs {
