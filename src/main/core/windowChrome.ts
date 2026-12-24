@@ -23,7 +23,12 @@ function getMainWindowChromeOptions(): BrowserWindowConstructorOptions {
     switch (process.platform) {
         case 'darwin':
             // 红绿灯按钮 14×14（macOS 26 实测），y = (64 - 14) / 2，圆点中心落在顶栏中线
-            return { titleBarStyle: 'hidden', trafficLightPosition: { x: 20, y: 25 } };
+            return {
+                titleBarStyle: 'hidden',
+                trafficLightPosition: { x: 20, y: 25 },
+                // 不改外观，只为让样式能用 titlebar-area-x 判断有没有红绿灯（全屏时会清空，Electron 22 除外）
+                titleBarOverlay: true,
+            };
         case 'linux':
             return {
                 titleBarStyle: 'hidden',

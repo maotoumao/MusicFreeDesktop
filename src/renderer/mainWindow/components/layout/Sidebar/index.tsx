@@ -41,7 +41,7 @@ const FOOTER_TOOLS: { key: RoutePath; icon: LucideIcon; titleKey: string }[] = [
     { key: RoutePaths.Setting, icon: Settings, titleKey: 'settings.title' },
 ];
 
-/** macOS 左上角是原生红绿灯，Logo 右移让位 */
+/** macOS 左上角是原生红绿灯，Logo 右移让位（全屏时除外） */
 const IS_MAC = window.globalContext.platform === 'darwin';
 
 export default function Sidebar() {

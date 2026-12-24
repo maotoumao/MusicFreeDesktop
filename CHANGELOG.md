@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 推荐歌单的「默认」分类单独列出，选了其他分类也能切回来
 - 更新插件时，即使版本号没变，只要内容有变化也会更新
 
+### 修复
+
+- 修复 macOS 全屏时左上角 Logo 旁边空出一块的问题
+
 ### 安全
 
 - 插件不能再读写 MusicFree 自身的数据或调用内部功能
@@ -54,6 +58,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - A stalled plugin no longer freezes the app. The plugin list shows why a plugin is unavailable
 - Recommended playlists now have a separate Default category you can always switch back to
 - Updating a plugin now picks up changed content even if its version number is the same
+
+### Fixed
+
+- Empty gap to the left of the logo in full screen on macOS
 
 ### Security
 
