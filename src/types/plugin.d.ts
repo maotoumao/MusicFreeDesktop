@@ -188,6 +188,9 @@ declare namespace IPlugin {
         sourceRedirectPlatform?: string | null;
     };
 
+    /** 插件用不了的原因 */
+    export type PluginUnavailableReason = 'loadFailed' | 'parseError';
+
     export type IPluginDelegate = {
         // 除去函数
         [K in keyof R as R[K] extends (...args: any) => any ? never : K]: R[K];
@@ -195,5 +198,8 @@ declare namespace IPlugin {
         supportedMethod: string[];
         hash: string;
         path: string;
+        unavailable?: PluginUnavailableReason;
+        /** 连着卡死、弄崩运行时的次数，有一次调用成功就清零；只作提示，插件照常可用 */
+        failureStreak?: number;
     };
 }

@@ -7,6 +7,11 @@ import { Chip } from '../../components/ui/Chip';
 /** 默认标签（所有插件通用） */
 const DEFAULT_TAG: IMedia.IUnique = { id: '', title: '' };
 
+/** 空 id 就是固定在最前的默认标签，插件自己给了也不重复列 */
+function withoutDefault(tags: IMedia.IUnique[] | undefined) {
+    return (tags ?? []).filter((tag) => tag.id !== DEFAULT_TAG.id);
+}
+
 export interface TagFilterProps {
     /** 标签数据 */
     tags: IPlugin.IGetRecommendPlaylistTagsResult | null;
@@ -19,7 +24,7 @@ export interface TagFilterProps {
 /**
  * TagFilter — 标签筛选栏
  *
- * 顶行：默认标签（带下拉箭头） + pinned 标签
+ * 顶行：默认标签 + pinned 标签 + 「全部」（带下拉箭头，选中的标签不在前面时显示它的名字）
  * 下拉面板：按分组展示全部标签
  */
 export function TagFilter({ tags, selectedTag, onTagChange }: TagFilterProps) {
@@ -40,16 +45,9 @@ export function TagFilter({ tags, selectedTag, onTagChange }: TagFilterProps) {
         return () => document.removeEventListener('mousedown', handleMouseDown);
     }, [panelOpen]);
 
-    const handleDefaultClick = useCallback(() => {
+    const togglePanel = useCallback(() => {
         setPanelOpen((prev) => !prev);
     }, []);
-
-    const handlePinnedClick = useCallback(
-        (tag: IMedia.IUnique) => {
-            onTagChange(tag);
-        },
-        [onTagChange],
-    );
 
     const handlePanelTagClick = useCallback(
         (tag: IMedia.IUnique) => {
@@ -59,24 +57,37 @@ export function TagFilter({ tags, selectedTag, onTagChange }: TagFilterProps) {
         [onTagChange],
     );
 
-    const pinnedTags = tags?.pinned ?? [];
+    const pinnedTags = withoutDefault(tags?.pinned);
     const groupedTags = tags?.data ?? [];
     const hasDropdown = groupedTags.length > 0;
+    // 选中的标签只在下拉面板里：由「全部」那个标签代为显示
+    const isPickedFromPanel =
+        selectedTag.id !== DEFAULT_TAG.id && !pinnedTags.some((tag) => tag.id === selectedTag.id);
 
     return (
         <div className="p-recommend-sheets__tag-filter" ref={panelRef}>
             {/* 标签行 */}
             <div className="p-recommend-sheets__tag-filter-row">
                 <Chip
-                    label={
-                        selectedTag.id === DEFAULT_TAG.id
-                            ? t('playlist.default_tag')
-                            : (selectedTag.title ?? t('playlist.default_tag'))
-                    }
-                    active={selectedTag.id === DEFAULT_TAG.id || panelOpen}
-                    onClick={hasDropdown ? handleDefaultClick : undefined}
-                    suffix={
-                        hasDropdown ? (
+                    label={t('playlist.default_tag')}
+                    active={selectedTag.id === DEFAULT_TAG.id}
+                    onClick={() => onTagChange(DEFAULT_TAG)}
+                />
+                {pinnedTags.map((tag) => (
+                    <Chip
+                        key={tag.id}
+                        label={tag.title}
+                        active={selectedTag.id === tag.id}
+                        onClick={() => onTagChange(tag)}
+                    />
+                ))}
+                {hasDropdown && (
+                    <Chip
+                        label={(isPickedFromPanel && selectedTag.title) || t('playlist.all_tags')}
+                        active={isPickedFromPanel || panelOpen}
+                        onClick={togglePanel}
+                        aria-expanded={panelOpen}
+                        suffix={
                             <ChevronDown
                                 size={14}
                                 className={cn(
@@ -84,17 +95,9 @@ export function TagFilter({ tags, selectedTag, onTagChange }: TagFilterProps) {
                                     panelOpen && 'is-open',
                                 )}
                             />
-                        ) : undefined
-                    }
-                />
-                {pinnedTags.map((tag) => (
-                    <Chip
-                        key={tag.id}
-                        label={tag.title}
-                        active={selectedTag.id === tag.id}
-                        onClick={() => handlePinnedClick(tag)}
+                        }
                     />
-                ))}
+                )}
             </div>
 
             {/* 下拉面板 */}
@@ -108,7 +111,7 @@ export function TagFilter({ tags, selectedTag, onTagChange }: TagFilterProps) {
                                 </div>
                             )}
                             <div className="p-recommend-sheets__tag-filter-group-tags">
-                                {(group.data ?? []).map((tag) => (
+                                {withoutDefault(group.data).map((tag) => (
                                     <Chip
                                         key={tag.id}
                                         label={tag.title}

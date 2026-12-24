@@ -12,7 +12,7 @@ import path from 'path';
 
 import { mainConfig } from './config/webpack.main.config';
 import { rendererConfig } from './config/webpack.renderer.config';
-import { preloadConfig } from './config/webpack.preload.config';
+import { preloadConfig, sandboxedPreloadConfig } from './config/webpack.preload.config';
 import { workletConfig } from './config/webpack.worklet.config';
 
 /**
@@ -242,6 +242,14 @@ const config: ForgeConfig = {
                             preload: {
                                 js: './src/preload/auxiliary.ts',
                                 config: preloadConfig,
+                            },
+                        },
+                        // 隐藏的插件宿主窗口：页面由自定义协议提供，这里只打包 preload
+                        {
+                            name: 'plugin_host',
+                            preload: {
+                                js: './src/infra/pluginHost/preload.ts',
+                                config: sandboxedPreloadConfig,
                             },
                         },
                     ],

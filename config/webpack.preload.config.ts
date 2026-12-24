@@ -47,3 +47,9 @@ export const preloadConfig: Configuration = {
         },
     ],
 };
+
+/** 插件宿主窗口开着沙箱，用不了开发服务器注入的热更新客户端（它要 require('events')） */
+export const sandboxedPreloadConfig: Configuration & { devServer?: false } = {
+    ...preloadConfig,
+    devServer: false,
+};

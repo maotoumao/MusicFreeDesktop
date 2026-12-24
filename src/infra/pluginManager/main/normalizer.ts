@@ -75,24 +75,17 @@ export function toInternalHints(hints: unknown): Record<string, string[]> | unde
 /** 插件声明的搜索类型 → 桌面端使用的类型（旧插件的 'sheet' 记作 'playlist'），去重 */
 export function toInternalSearchTypes(types: unknown): string[] | undefined {
     if (!Array.isArray(types)) return undefined;
-    const out: string[] = [];
-    for (const type of types) {
-        if (typeof type !== 'string') continue;
-        const internal = type === 'sheet' ? 'playlist' : type;
-        if (!out.includes(internal)) out.push(internal);
-    }
-    return out;
+    const names = types.filter((type): type is string => typeof type === 'string');
+    return [...new Set(names.map((type) => (type === 'sheet' ? 'playlist' : type)))];
 }
 
 /**
- * 搜索歌单时发给插件的类型：只声明了 'playlist' 的新版插件收到 'playlist'；
- * 其余（声明了 'sheet' 或未声明搜索类型）收到旧插件使用的 'sheet'
+ * 搜索歌单时发给插件的类型：声明了旧名 'sheet' 的收到 'sheet'，其余收到 'playlist'；
+ * 没声明搜索类型的见 legacyPlaylistSearch
  */
 export function toPluginSearchType(type: unknown, declared: unknown): unknown {
     if (type !== 'playlist') return type;
-    return Array.isArray(declared) && declared.includes('playlist') && !declared.includes('sheet')
-        ? 'playlist'
-        : 'sheet';
+    return Array.isArray(declared) && declared.includes('sheet') ? 'sheet' : 'playlist';
 }
 
 /**

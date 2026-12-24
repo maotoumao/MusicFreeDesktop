@@ -62,8 +62,5 @@ export const PLUGIN_META_FILE_NAME = '.plugin-meta.json';
 
 // ─── 其他常量 ───
 
-/** 插件存储文件大小上限（10MB） */
-export const PLUGIN_STORAGE_MAX_SIZE = 10 * 1024 * 1024;
-
 /** contextBridge key */
 export const CONTEXT_BRIDGE_KEY = '@infra/plugin-manager';

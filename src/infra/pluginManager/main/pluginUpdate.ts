@@ -1,207 +1,190 @@
 /**
  * pluginManager — 安装、更新时替换插件
  *
- * 插件换了 hash 时把旧 hash 的用户变量、排序和存储交给新 hash。
- * 更新时先把旧数据复制到新 hash 再加载新代码，新代码加载时就能读到；没通过就清掉新 hash，旧版本不受影响。
- * 写盘失败只记日志（与其他 meta、存储写入一致），不让安装、更新失败。
+ * 先在临时运行时里探测新代码（没有用户变量和已有数据），通过了才提交；新代码下次调用时再正式加载。
+ * 插件换了 hash 时把旧 hash 的用户变量、排序和存储交给新 hash；任何一步没成功都退回去，旧版本不受影响。
  */
 
 import fs from 'fs';
 import path from 'path';
 import { nanoid } from 'nanoid';
 import { compare } from 'compare-versions';
+import type { RuntimePool } from '@infra/pluginHost/main/host/runtimePool';
 import type { IInstallPluginResult, IPluginMetaAll } from '@appTypes/infra/pluginManager';
-import { executePluginCode, extractPluginDelegate, type ISandboxOptions } from './pluginSandbox';
+import { createLoadedPlugin, type ILoadedPlugin } from './loadedPlugin';
+import { TEMP_SUFFIX } from './pluginLoader';
 import type { PluginStorage } from './pluginStorage';
-
-/** 已加载的插件记录 */
-export interface ILoadedPlugin {
-    /** 插件实例（含方法） */
-    instance: IPlugin.IPluginInstance;
-    /** 插件代码哈希 */
-    hash: string;
-    /** 可序列化的代理对象 */
-    delegate: IPlugin.IPluginDelegate;
-}
 
 /** PluginManager 交给替换流程的内部状态 */
 export interface IPluginUpdateHost {
-    plugins: Map<string, ILoadedPlugin>;
+    runtime: Pick<RuntimePool, 'probe' | 'drain' | 'call'>;
+    /** 已登记的插件，只读；登记走 addPlugin */
+    plugins: ReadonlyMap<string, ILoadedPlugin>;
     storage: PluginStorage;
     pluginBasePath: string;
     meta: IPluginMetaAll;
-    saveMeta(): void;
+    /** 返回是否写入成功 */
+    saveMeta(): boolean;
     skipVersionCheck(): boolean;
-    buildSandboxOptions(hash: string): ISandboxOptions;
+    isReserved(platform: string): boolean;
     findPluginByPlatform(platform: string): ILoadedPlugin | undefined;
-    removePluginFile(loaded: ILoadedPlugin): void;
+    /** 登记插件；同 platform 已有时换成这一份 */
+    addPlugin(plugin: ILoadedPlugin): void;
 }
 
 type IResult = IInstallPluginResult;
 
 /**
- * 安装一份新代码（hash 未安装过）。同 platform 已有插件时，新版本更高才替换，
- * 用户变量、排序和存储交给新版本（旧数据优先）。
+ * 安装一份新代码（hash 未安装过）。同 platform 已有插件时，新版本不低于它才替换，
+ * 用户变量、排序和存储交给新版本。
  */
-export function installPluginCode(host: IPluginUpdateHost, code: string, hash: string): IResult {
-    const { storage, meta } = host;
-    const filePath = path.join(host.pluginBasePath, `${nanoid()}.js`);
-    let installed = false;
-    try {
-        // 写入文件，在沙箱中执行（使用真实路径，避免重复执行）
-        fs.writeFileSync(filePath, code, 'utf-8');
-        const instance = executePluginCode(
-            code,
-            hash,
-            storage,
-            filePath,
-            host.buildSandboxOptions(hash),
-        );
-        if (!instance) {
-            return { success: false, message: 'Failed to parse plugin' };
-        }
-        const delegate = extractPluginDelegate(instance, hash);
-
-        // 检查是否有同平台的旧版插件
-        const existing = host.findPluginByPlatform(instance.platform);
-        if (existing) {
-            // 版本比较：仅在新版本更高时安装（可通过配置跳过）
-            if (
-                !host.skipVersionCheck() &&
-                existing.instance.version &&
-                instance.version &&
-                compare(existing.instance.version, instance.version, '>')
-            ) {
-                return {
-                    success: false,
-                    upToDate: true,
-                    message: `Existing version ${existing.instance.version} >= ${instance.version}`,
-                };
-            }
-        }
-        installed = true;
-
-        if (existing) {
-            // 存储并入新 hash（旧数据优先）；meta 整份沿用正在用的插件的，
-            // 新 hash 下残留的旧 meta 丢弃（缺省字段即默认值，不能被残留的 enabled 等补上）
-            storage.copyNamespace(existing.hash, hash);
-            storage.clearPlugin(existing.hash);
-            if (meta[existing.hash]) {
-                meta[hash] = meta[existing.hash];
-            } else {
-                delete meta[hash];
-            }
-            delete meta[existing.hash];
-            host.saveMeta();
-
-            host.removePluginFile(existing);
-            host.plugins.delete(existing.hash);
-        }
-
-        host.plugins.set(hash, { instance, hash, delegate });
-        return { success: true };
-    } finally {
-        if (!installed) {
-            // 没装上：删掉文件和新代码加载时写下的存储（这个 hash 没有已加载的插件在用）
-            storage.clearPlugin(hash);
-            removeFileQuietly(filePath);
-        }
+export async function installPluginCode(
+    host: IPluginUpdateHost,
+    code: string,
+    hash: string,
+): Promise<IResult> {
+    const next = await probe(host, code, hash);
+    const { platform, version } = next.instance;
+    if (host.isReserved(platform)) {
+        return { success: false, message: 'Plugin platform is reserved' };
     }
+
+    const existing = host.findPluginByPlatform(platform);
+    // 版本比较：已装版本更高时不装（可通过配置跳过）
+    if (
+        !host.skipVersionCheck() &&
+        existing?.instance.version &&
+        version &&
+        compare(existing.instance.version, version, '>')
+    ) {
+        return {
+            success: false,
+            upToDate: true,
+            message: `Existing version ${existing.instance.version} > ${version}`,
+        };
+    }
+    if (existing) return replacePlugin(host, existing, next, code);
+    // 探测期间另一次安装装好了同一份
+    if (host.plugins.has(hash)) return { success: false, upToDate: true };
+
+    writePluginFile(next, code);
+    host.addPlugin(next);
+    return { success: true };
+}
+
+/** 用下载到的新代码替换已登记的插件（newHash 与当前 hash 不同） */
+export async function applyPluginUpdate(
+    host: IPluginUpdateHost,
+    current: ILoadedPlugin,
+    newCode: string,
+    newHash: string,
+): Promise<IResult> {
+    const next = await probe(host, newCode, newHash);
+    const { platform, version } = next.instance;
+    // 更新地址给出的是另一个平台的插件：不当作本插件的新版本
+    if (platform !== current.instance.platform) {
+        return { success: false, message: 'Plugin platform changed' };
+    }
+
+    // 已装版本更高时不换（可通过配置跳过）；同版本内容变了照样更新，与手机版一致
+    if (
+        !host.skipVersionCheck() &&
+        current.instance.version &&
+        version &&
+        compare(current.instance.version, version, '>')
+    ) {
+        return {
+            success: false,
+            upToDate: true,
+            message: `Current ${current.instance.version} > new ${version}`,
+        };
+    }
+    return replacePlugin(host, current, next, newCode);
+}
+
+async function probe(host: IPluginUpdateHost, code: string, hash: string): Promise<ILoadedPlugin> {
+    const probed = await host.runtime.probe(code);
+    const filePath = path.join(host.pluginBasePath, `${nanoid()}.js`);
+    return createLoadedPlugin(host.runtime, probed, hash, filePath);
 }
 
 /**
- * 用下载到的新代码替换已加载的插件（newHash 与当前 hash 不同）。
- * 新版本加载前先把 meta 和存储复制到新 hash，它加载时就能读到旧数据；没通过就清掉新 hash。
+ * 顺序保证在任何一步被杀都不丢插件和数据：新 hash 的数据先落盘，再放新文件，再删旧文件。
+ * 新文件就位就算更新成功：旧文件删不掉的话留给下次启动清（见 dropDuplicate），数据只归新的那份
  */
-export function applyPluginUpdate(
+async function replacePlugin(
     host: IPluginUpdateHost,
-    loaded: ILoadedPlugin,
-    newCode: string,
-    newHash: string,
-): IResult {
+    current: ILoadedPlugin,
+    next: ILoadedPlugin,
+    code: string,
+): Promise<IResult> {
     const { storage, meta } = host;
-    const hash = loaded.hash;
-    // 下载期间插件可能已被卸载或被另一次更新替换
-    if (host.plugins.get(hash) !== loaded) {
+    // 等旧实例写过的存储都收到
+    await host.runtime.drain(current.instance.platform);
+
+    // 以下到替换完成都是同步执行。前面等待期间同一份可能已经装好，插件也可能已被卸载或被另一次更新替换
+    if (host.plugins.has(next.hash)) return { success: false, upToDate: true };
+    if (host.plugins.get(current.hash) !== current) {
         return { success: false, message: 'Plugin not found' };
     }
 
-    // 新代码与另一个已安装的插件相同：不能把本插件的数据并到别人名下
-    if (host.plugins.has(newHash)) {
-        return { success: false, message: 'Plugin already installed' };
-    }
-
-    // 以下到替换完成都是同步执行，不会和其他调用交错
-    const previousMeta = meta[newHash];
-    storage.copyNamespace(hash, newHash);
-    if (meta[hash]) {
-        meta[newHash] = JSON.parse(JSON.stringify(meta[hash]));
-    }
-
-    const filePath = path.join(host.pluginBasePath, `${nanoid()}.js`);
-    let updated = false;
     try {
-        const instance = executePluginCode(
-            newCode,
-            newHash,
-            storage,
-            filePath,
-            host.buildSandboxOptions(newHash),
-        );
-        if (!instance) {
-            return { success: false, message: 'Failed to parse new plugin version' };
-        }
-
-        // 更新地址给出的是另一个平台的插件：不当作本插件的新版本
-        if (instance.platform !== loaded.instance.platform) {
-            return { success: false, message: 'Plugin platform changed' };
-        }
-
-        // 版本比较（如有版本号，可通过配置跳过）
-        if (
-            !host.skipVersionCheck() &&
-            loaded.instance.version &&
-            instance.version &&
-            compare(loaded.instance.version, instance.version, '>=')
-        ) {
-            return {
-                success: false,
-                upToDate: true,
-                message: `Current ${loaded.instance.version} >= new ${instance.version}`,
-            };
-        }
-
-        const delegate = extractPluginDelegate(instance, newHash);
-        fs.writeFileSync(filePath, newCode, 'utf-8');
-        updated = true;
-
-        // 新版本已基于复制过去的数据加载，删掉旧 hash 的数据
-        storage.clearPlugin(hash);
-        delete meta[hash];
+        // 新 hash 名下原有的是上次更新中断留下的，丢弃
+        storage.clearPlugin(next.hash);
+        delete meta[next.hash];
+        if (!handOver(host, current.hash, next.hash)) throw new Error('Failed to save plugin data');
+        writePluginFile(next, code);
+    } catch (err) {
+        storage.clearPlugin(next.hash);
+        delete meta[next.hash];
         host.saveMeta();
+        throw err;
+    }
+    dropOld(host, current);
+    host.addPlugin(next);
+    return { success: true };
+}
 
-        host.removePluginFile(loaded);
-        host.plugins.delete(hash);
-        host.plugins.set(newHash, { instance, hash: newHash, delegate });
-        return { success: true };
-    } finally {
-        if (!updated) {
-            storage.clearPlugin(newHash);
-            if (previousMeta) {
-                meta[newHash] = previousMeta;
-            } else {
-                delete meta[newHash];
-            }
-            removeFileQuietly(filePath);
-        }
+/**
+ * 启动时同 platform 的文件只留一份，删掉落选的。留下的那份没有的存储、用户变量和设置，从落选的接过来
+ * （比如用户手工放进来一份新的）；数据没读到、没存成时两份都留着，下次启动再处理
+ */
+export function dropDuplicate(host: IPluginUpdateHost, loser: ILoadedPlugin): void {
+    const kept = host.findPluginByPlatform(loser.instance.platform)!;
+    if (handOver(host, loser.hash, kept.hash)) dropOld(host, loser);
+}
+
+/** 把一份数据并给另一个 hash（两边都有的以对方为准），返回是否都已落盘 */
+function handOver({ storage, meta, saveMeta }: IPluginUpdateHost, from: string, to: string) {
+    storage.mergeNamespace(from, to);
+    if (meta[from]) {
+        const userVariables = { ...meta[from].userVariables, ...meta[to]?.userVariables };
+        meta[to] = { ...meta[from], ...meta[to], userVariables };
+    }
+    return storage.flush() && saveMeta();
+}
+
+/** 数据已经交出去的那份：先清数据再删文件，文件删不掉时下次启动也不会把旧数据又并回来 */
+function dropOld({ storage, meta, saveMeta }: IPluginUpdateHost, old: ILoadedPlugin): void {
+    storage.clearPlugin(old.hash);
+    storage.flush();
+    delete meta[old.hash];
+    saveMeta();
+    try {
+        fs.rmSync(old.instance._path, { force: true });
+    } catch (err) {
+        console.error('[PluginManager] Failed to remove old plugin file:', err);
     }
 }
 
-/** 删除文件，不存在或删不掉时忽略 */
-function removeFileQuietly(filePath: string): void {
+/** 先写临时文件再改名：启动时扫描到的 .js 一定是完整的 */
+function writePluginFile({ instance }: ILoadedPlugin, code: string): void {
+    const tempPath = instance._path.replace(/\.js$/, TEMP_SUFFIX);
     try {
-        fs.rmSync(filePath, { force: true });
-    } catch {
-        /* ignore */
+        fs.writeFileSync(tempPath, code, 'utf-8');
+        fs.renameSync(tempPath, instance._path);
+    } catch (err) {
+        fs.rmSync(tempPath, { force: true });
+        throw err;
     }
 }

@@ -16,9 +16,67 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 支持在音效设置里调高音量（[#780](https://github.com/maotoumao/MusicFree/discussions/780)）
 
+### 变更
+
+- 装的插件多时，MusicFree 启动更快了
+- 插件卡死不再拖住整个软件，插件不可用时可以在插件列表里看到原因
+- 推荐歌单的「默认」分类单独列出，选了其他分类也能切回来
+- 更新插件时，即使版本号没变，只要内容有变化也会更新
+
+### 安全
+
+- 插件不能再读写 MusicFree 自身的数据或调用内部功能
+
+### 破坏性变更
+
+- 个别旧插件可能需要更新后才能使用
+
+### 开发者
+
+- 插件改在独立于 App 的 JS 运行时里以严格模式执行。已安装的插件最多分在 4 个运行时里，共用一个运行时的插件仍会共享全局对象。`require` 未知模块时改为抛错，`WebAssembly`、`SharedArrayBuffer` 等不再提供。
+- 插件没有变化时，启动直接读取缓存的插件信息，不再逐个执行插件代码。请勿依赖每次启动都会执行模块顶层代码。
+- `musicfree/storage` 的值统一按字符串保存，已有的非字符串值会转成 JSON 文本。新增 `storage.session`，实例重建时保留，更新插件或重启软件后清空。两种存储都按插件独立。
+- 每个插件各有自己的 axios 实例和 CookieJar。后续请求默认自动带上匹配的 Cookie，自己写了 `Cookie` 请求头时以手写的为准。
+- axios 默认超时从 15 秒改为 2 秒。超时和连接被拒绝时统一报 `ERR_NETWORK`，具体原因可从 `cause` 读取。
+- `responseType: 'arraybuffer'` 返回 `ArrayBuffer`，不再是 Node 的 `Buffer`。文本响应按 charset 或 BOM 解码，GBK 网页不再乱码。直接调用 `TextDecoder('gbk')` 改为抛出 `RangeError`。
+- 插件加载仍限时 10 秒，执行中连续 5 秒无响应会被中断并重建实例。卡死的插件仍可使用，插件列表会显示连续异常次数。
+- 单次请求最长 120 秒，响应最大 32 MB，方法返回值按估算最大 16 MB。每个主机最多同时请求 5 个，总并发上限为 64。两端差异和完整变更清单见插件开发文档。
+- 没有声明 `supportedSearchType` 的插件，搜歌单时先收到 `"playlist"`，没有歌单结果再收到 `"sheet"`，有效的那个会记到软件退出或插件更新。之前只会收到 `"sheet"`。
+- 更新插件（含自动更新）时，内容有变化且版本号不低于已安装的就会更新。之前要求版本号更高。
+
 ### Added
 
 - You can now boost the volume in Sound Effects ([#780](https://github.com/maotoumao/MusicFree/discussions/780))
+
+### Changed
+
+- MusicFree starts faster when you have lots of plugins installed
+- A stalled plugin no longer freezes the app. The plugin list shows why a plugin is unavailable
+- Recommended playlists now have a separate Default category you can always switch back to
+- Updating a plugin now picks up changed content even if its version number is the same
+
+### Security
+
+- Plugins can no longer read or change MusicFree’s own data or call its internal functions
+
+### Breaking Changes
+
+- Some older plugins may need an update to work again
+
+### Developers
+
+- Plugins now run in strict mode in JS runtimes separate from the app. Installed plugins share up to four runtimes. Plugins in the same runtime still share a global object. `require` now throws for unknown modules. `WebAssembly`, `SharedArrayBuffer` and several other globals are no longer available.
+- Startup reads cached plugin metadata for unchanged plugins without running their code. Plugins should not rely on top-level module code running at every startup.
+- `musicfree/storage` now stores all values as strings. Existing non-string values are converted to JSON text. The new `storage.session` survives instance resets and is cleared when the plugin is updated or the app restarts. Both stores are private to each plugin.
+- Each plugin has its own axios instance and cookie jar. Subsequent requests include matching cookies by default. An explicit `Cookie` header takes precedence.
+- The default axios timeout is now 2 seconds, down from 15. Timeouts and refused connections both produce `ERR_NETWORK`. The underlying error is available in `cause`.
+- `responseType: 'arraybuffer'` now returns an `ArrayBuffer` instead of a Node `Buffer`. Text responses are decoded using the charset or BOM, so GBK pages display correctly. Calling `TextDecoder('gbk')` directly now throws a `RangeError`.
+- The load timeout remains 10 seconds. A plugin that stops responding for 5 seconds is interrupted and its instance is recreated. Plugins that hang stay enabled, and the plugin list shows how many times in a row they have failed.
+- Requests are limited to 120 seconds, responses to 32 MB and method return values to an estimated 16 MB. Up to 5 requests per host and 64 in total can run concurrently. See the plugin development docs for platform differences and the full list of changes.
+- When searching playlists, plugins without `supportedSearchType` now receive `"playlist"` first, then `"sheet"` if no playlists come back. Whichever works is remembered until the app quits or the plugin is updated. Previously they only received `"sheet"`.
+- Manual and automatic updates now install changed code as long as its version is not lower than the installed one. Previously the version had to be higher.
+
+---
 
 ## 1.0.2 - 2026-12-20
 

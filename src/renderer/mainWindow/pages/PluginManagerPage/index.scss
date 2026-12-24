@@ -181,6 +181,12 @@
         text-overflow: ellipsis;
     }
 
+    &__item-error {
+        font-size: var(--text-caption-size);
+        color: var(--color-status-danger-text);
+        line-height: var(--text-caption-leading);
+    }
+
     // ── 右侧操作区（帮助按钮 + Toggle） ──
 
     &__item-right {

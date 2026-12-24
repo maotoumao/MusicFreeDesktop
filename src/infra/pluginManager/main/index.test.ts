@@ -11,17 +11,21 @@ import http from 'http';
 import type { AddressInfo } from 'net';
 import { ipcMain } from 'electron';
 import {
+    IPC_CALL_PLUGIN_METHOD,
+    IPC_UNINSTALL_PLUGIN,
     IPC_GET_ALL_PLUGIN_META,
     IPC_GET_ALL_PLUGINS,
     IPC_INSTALL_PLUGIN,
     IPC_SET_PLUGIN_META,
+    IPC_UPDATE_ALL_PLUGINS,
     IPC_UPDATE_PLUGIN,
     PLUGIN_DIR_NAME,
     PLUGIN_META_FILE_NAME,
     PLUGIN_STORAGE_DIR_NAME,
     PLUGIN_STORAGE_FILE_NAME,
 } from '../common/constant';
-import { computeHash } from './pluginSandbox';
+import { PluginHostStub } from '../../../../scripts/test/pluginHostStub';
+import { computeHash } from './loadedPlugin';
 import pluginManager from './index';
 
 type Handler = (...args: unknown[]) => unknown;
@@ -34,17 +38,21 @@ let userData: string;
 let server: http.Server;
 let srcUrl: string;
 let updateCode = '';
+const host = new PluginHostStub();
 
-/** 测试插件：加载时就读一次存储和用户变量，记在导出对象上，用来检查新代码加载时能否读到继承的数据 */
+/** 测试插件：加载时就读一次存储和用户变量，从 getMusicInfo 返回，用来检查新代码加载时能否读到继承的数据 */
 const pluginCode = (version: string, platform = 'A') =>
     `const storage = require('musicfree/storage');
     module.exports = {
         platform: '${platform}',
         version: '${version}',
         srcUrl: '${srcUrl}',
-        loadedToken: storage.getItem('token'),
-        loadedCookie: env.getUserVariables().cookie ?? null,
+        getMusicInfo: ((token, cookie) => () => ({ token, cookie }))(
+            storage.getItem('token'), env.getUserVariables().cookie ?? null),
     };`;
+
+const callInfo = (hash: string) =>
+    invoke(IPC_CALL_PLUGIN_METHOD, { hash, method: 'getMusicInfo', args: [{ id: '1' }] });
 
 /** 直接读存储文件 */
 function readStorageFile(): Record<string, Record<string, string>> {
@@ -82,6 +90,7 @@ before(async () => {
     pluginManager.setup({
         appConfigReader: {
             getConfigByKey: (): undefined => undefined,
+            onConfigUpdated: () => {},
             // appConfig 读进来的旧版 config.json 保留了未知键
             getConfig: () => ({
                 'private.pluginMeta': { A: { order: 7, userVariables: { cookie: 'legacy' } } },
@@ -89,6 +98,8 @@ before(async () => {
         } as any,
         mediaMeta: {} as any,
         musicItemProvider: {} as any,
+        runtimeBridge: host,
+        getCurrentMusic: () => null,
     });
     await pluginManager.whenReady();
 });
@@ -143,9 +154,25 @@ describe('PluginManager legacy meta and hash changes', () => {
         assert.equal(storage[v2Hash()], undefined);
         assert.deepEqual(storage[v3Hash], { token: 't1' });
 
-        const delegate = await getDelegate(v3Hash);
-        assert.equal(delegate?.loadedToken, 't1');
-        assert.equal(delegate?.loadedCookie, 'legacy');
+        const info = (await callInfo(v3Hash)) as Record<string, unknown>;
+        assert.equal(info.token, 't1');
+        assert.equal(info.cookie, 'legacy');
+    });
+
+    it('updates changed code at the same version, also automatically, and refuses lower versions', async () => {
+        const before = computeHash(pluginCode('1.2.0'));
+        updateCode = `${pluginCode('1.2.0')}\n// changed`;
+        assert.ok(await getDelegate(before));
+        assert.deepEqual(await invoke(IPC_UPDATE_ALL_PLUGINS), { updated: 1, failed: 0 });
+
+        const changed = computeHash(updateCode);
+        assert.ok(await getDelegate(changed));
+
+        // 换回去，后面的用例接着用；更低的版本不换
+        updateCode = pluginCode('1.1.9');
+        assert.equal(((await invoke(IPC_UPDATE_PLUGIN, changed)) as any).upToDate, true);
+        updateCode = pluginCode('1.2.0');
+        assert.equal(((await invoke(IPC_UPDATE_PLUGIN, changed)) as any).success, true);
     });
 
     it('rejects an update that turns into another installed plugin and leaves both intact', async () => {
@@ -157,6 +184,10 @@ describe('PluginManager legacy meta and hash changes', () => {
             ((await invoke(IPC_INSTALL_PLUGIN, file)) as { success: boolean }).success,
             true,
         );
+
+        // 安装时只探测，写的不算；首次调用才正式加载
+        assert.equal(readStorageAfterFlush()[computeHash(bCode)], undefined);
+        await callInfo(computeHash(bCode));
 
         updateCode = bCode;
         const result = (await invoke(IPC_UPDATE_PLUGIN, v3Hash)) as { success: boolean };
@@ -218,17 +249,53 @@ describe('PluginManager legacy meta and hash changes', () => {
         assert.deepEqual(readStorageFile()[v3Hash], { token: 't1' });
     });
 
-    it('fails before touching the old version when the export cannot be serialized', async () => {
-        const v3Hash = computeHash(pluginCode('1.2.0'));
-        updateCode = `${pluginCode('2.1.0')} const o = {}; o.self = o; module.exports.extra = o;`;
-        const result = (await invoke(IPC_UPDATE_PLUGIN, v3Hash)) as { success: boolean };
-        assert.equal(result.success, false);
+    // 提交的每一步都可能失败：都要退回旧版本，数据完整
+    for (const [step, method, target] of [
+        ['saving the copied data', 'writeFileSync', PLUGIN_STORAGE_FILE_NAME],
+        ['placing the new file', 'renameSync', '.js.tmp'],
+    ] as const) {
+        it(`keeps the old version working when ${step} fails`, async () => {
+            const v3Hash = computeHash(pluginCode('1.2.0'));
+            const { path: oldPath } = (await getDelegate(v3Hash))!;
+            updateCode = pluginCode('2.1.0');
+            const original = fs[method] as (...args: unknown[]) => unknown;
+            (fs as any)[method] = (file: string, ...rest: unknown[]) => {
+                if (file.includes(target)) throw new Error('injected');
+                return original(file, ...rest);
+            };
+            const result = (await invoke(IPC_UPDATE_PLUGIN, v3Hash)) as { success: boolean };
+            (fs as any)[method] = original;
+            assert.equal(result.success, false);
 
-        const delegate = await getDelegate(v3Hash);
-        assert.ok(delegate);
-        assert.ok(fs.existsSync(delegate.path));
-        const files = fs.readdirSync(path.join(userData, PLUGIN_DIR_NAME));
-        assert.equal(files.length, 2); // A(v3) 和 B
+            const newHash = computeHash(updateCode);
+            const meta = (await invoke(IPC_GET_ALL_PLUGIN_META)) as Record<string, any>;
+            assert.equal(meta[newHash], undefined);
+            assert.deepEqual(meta[v3Hash].userVariables, { cookie: 'legacy' });
+            const storage = readStorageAfterFlush();
+            assert.equal(storage[newHash], undefined);
+            assert.deepEqual(storage[v3Hash], { token: 't1' });
+            assert.ok(fs.existsSync(oldPath));
+            // A(v3) 和 B，没有留下新文件和临时文件
+            assert.equal(fs.readdirSync(path.join(userData, PLUGIN_DIR_NAME)).length, 2);
+            assert.equal(((await callInfo(v3Hash)) as { token: string }).token, 't1');
+        });
+    }
+
+    it('ignores exported fields the host does not read, even unserializable ones', async () => {
+        const file = path.join(userData, 'cyclic.js');
+        fs.writeFileSync(
+            file,
+            `${pluginCode('1.0.0', 'Cyclic')} const o = {}; o.self = o; module.exports.extra = o;
+            module.exports._path = '/etc/passwd';`,
+        );
+        const result = (await invoke(IPC_INSTALL_PLUGIN, file)) as { success: boolean };
+        assert.equal(result.success, true);
+        const hash = computeHash(fs.readFileSync(file, 'utf-8'));
+        const delegate = (await getDelegate(hash))!;
+        assert.equal(delegate.extra, undefined);
+        assert.ok(delegate.path.startsWith(path.join(userData, PLUGIN_DIR_NAME)));
+        await invoke(IPC_UNINSTALL_PLUGIN, hash);
+        assert.deepEqual(host.clearedCookies, ['Cyclic']);
     });
 
     it('clears what a rejected install wrote so other plugins can still save', async () => {
@@ -260,6 +327,7 @@ describe('PluginManager legacy meta and hash changes', () => {
             true,
         );
         const bigHash = computeHash(bigCode);
+        await callInfo(bigHash);
         assert.equal(readStorageAfterFlush()[v3Hash], undefined);
 
         updateCode = `${bigCode} // 3.0.1`.replace("'3.0.0'", "'3.0.1'");
@@ -297,5 +365,18 @@ describe('PluginManager legacy meta and hash changes', () => {
         assert.deepEqual(meta[computeHash(code)].userVariables, { cookie: 'legacy' });
         // 正在用的插件没设的字段按默认值处理，不能被残留的 meta 补上
         assert.equal(meta[computeHash(code)].sourceRedirectPlatform, undefined);
+    });
+
+    it('keeps the data when the same new version is installed twice at once', async () => {
+        const code = pluginCode('5.0.0');
+        const files = ['x.js', 'y.js'].map((name) => path.join(userData, name));
+        for (const file of files) fs.writeFileSync(file, code);
+        const results = (await Promise.all(
+            files.map((file) => invoke(IPC_INSTALL_PLUGIN, file)),
+        )) as { success: boolean }[];
+        assert.deepEqual(results.map((it) => it.success).sort(), [false, true]);
+        const meta = (await invoke(IPC_GET_ALL_PLUGIN_META)) as Record<string, any>;
+        assert.deepEqual(meta[computeHash(code)].userVariables, { cookie: 'legacy' });
+        assert.equal(readStorageAfterFlush()[computeHash(code)].token, 't1');
     });
 });
