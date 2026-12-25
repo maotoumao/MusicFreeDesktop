@@ -27,7 +27,7 @@
         display: flex;
         align-items: center;
         // Linux 系统按钮（WCO）在左侧时，Logo 让到按钮右边 20px（减去侧栏自身 16px 内边距）；
-        // 其他平台没有 titlebar-area，取默认值
+        // Windows 没有 titlebar-area，取默认值
         padding: 0 var(--space-4) 0
             max(var(--space-3), calc(env(titlebar-area-x, 0px) + var(--space-1)));
         margin-bottom: var(--space-8);
@@ -35,9 +35,11 @@
         cursor: pointer;
 
         // macOS：红绿灯占 x=20～80（14px 按钮 × 3，间距 9px，原生尺寸），Logo 从 x=108 开始，
-        // 与红绿灯隔 28px（= 侧栏内容的左边距）。用 padding 而不是 margin，让出的空白仍可拖动窗口
+        // 与红绿灯隔 28px（= 侧栏内容的左边距）。用 padding 而不是 margin，让出的空白仍可拖动窗口。
+        // 全屏时 titlebar-area-x 清空，Logo 回到侧栏内容的左边距（Electron 22 旧版不清空，仍留在 108）。
+        // 只用它判断有没有红绿灯（×10 后必然超过 92px），不依赖具体数值
         &--mac {
-            padding-left: 92px;
+            padding-left: max(var(--space-3), min(92px, calc(env(titlebar-area-x, 0px) * 10)));
         }
     }
 
