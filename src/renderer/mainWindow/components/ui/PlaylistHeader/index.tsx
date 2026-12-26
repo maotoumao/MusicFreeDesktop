@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@common/cn';
+import { sourceLabel } from '@common/sourceLabel';
 import { Artwork } from '../Artwork';
 import { showModal } from '../Modal/modalManager';
 import './index.scss';
@@ -105,7 +106,9 @@ export function PlaylistHeader({
             <div className="music-sheet-header__cover">
                 <Artwork src={artwork} size="lg" rounded="md" fallback={placeholderIcon} />
                 {!hideSourceBadge && platform && (
-                    <span className="music-sheet-header__source-badge">{platform}</span>
+                    <span className="music-sheet-header__source-badge">
+                        {sourceLabel(platform, t)}
+                    </span>
                 )}
             </div>
 
