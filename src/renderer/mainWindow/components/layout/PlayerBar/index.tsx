@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { DesktopLyric } from '@renderer/common/icons';
 import { cn } from '@common/cn';
 import { PlayerState } from '@common/constant';
+import { sourceLabel } from '@common/sourceLabel';
 import trackPlayer from '@renderer/mainWindow/core/trackPlayer';
 import appConfig from '@infra/appConfig/renderer';
 import { useConfigValue } from '@renderer/common/hooks/useConfigValue';
@@ -96,7 +97,7 @@ export default function PlayerBar() {
                                         <>
                                             <span className="l-player-bar__dot">·</span>
                                             <span className="l-player-bar__source-badge">
-                                                {currentMusic.platform}
+                                                {sourceLabel(currentMusic.platform, t)}
                                             </span>
                                         </>
                                     )}
