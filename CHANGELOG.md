@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### 修复
 
 - 修复 macOS 全屏时左上角 Logo 旁边空出一块的问题
+- 修复英文界面下，本地歌曲的来源标签仍显示「本地」的问题
 
 ### 安全
 
@@ -62,6 +63,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Fixed
 
 - Empty gap to the left of the logo in full screen on macOS
+- The source label for local songs still appeared in Chinese when the app was set to English
 
 ### Security
 

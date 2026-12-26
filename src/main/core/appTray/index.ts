@@ -31,6 +31,7 @@ import appConfig from '@infra/appConfig/main';
 import appSync from '@infra/appSync/main';
 import i18n from '@infra/i18n/main';
 import { PlayerState, RepeatMode } from '@common/constant';
+import { sourceLabel } from '@common/sourceLabel';
 import NativeTrayMenu from './nativeTrayMenu';
 
 // ─── 图标路径 ───
@@ -243,7 +244,7 @@ class AppTray {
                     click: () => this.openMusicDetail(),
                 },
                 {
-                    label: `${i18n.t('media.platform')}: ${musicItem.platform}`,
+                    label: `${i18n.t('media.platform')}: ${sourceLabel(musicItem.platform, i18n.t)}`,
                     click: () => this.openMusicDetail(),
                 },
             );

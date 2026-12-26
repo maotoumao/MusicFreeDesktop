@@ -26,6 +26,7 @@ import { ArrowUp, ArrowDown } from 'lucide-react';
 import { cn } from '@common/cn';
 import { QUALITY_I18N_KEYS, RequestStatus } from '@common/constant';
 import formatAudioFormat from '@common/formatAudioFormat';
+import { sourceLabel } from '@common/sourceLabel';
 import type { IAudioFormat } from '@appTypes/infra/localMusic';
 import downloadManager from '@infra/downloadManager/renderer';
 import { useCurrentMusic } from '../../../core/trackPlayer/hooks';
@@ -473,7 +474,9 @@ export function SongTable({
                 header: t('media.platform'),
                 width: 88,
                 render: (item) => (
-                    <span className="song-table__platform-badge">{item.platform}</span>
+                    <span className="song-table__platform-badge">
+                        {sourceLabel(item.platform, t)}
+                    </span>
                 ),
             });
         }
