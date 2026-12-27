@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 插件卡死不再拖住整个软件，插件不可用时可以在插件列表里看到原因
 - 推荐歌单的「默认」分类单独列出，选了其他分类也能切回来
 - 更新插件时，即使版本号没变，只要内容有变化也会更新
+- 设置项分组了，找起来更方便
 
 ### 修复
 
@@ -62,6 +63,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - A stalled plugin no longer freezes the app. The plugin list shows why a plugin is unavailable
 - Recommended playlists now have a separate Default category you can always switch back to
 - Updating a plugin now picks up changed content even if its version number is the same
+- Settings are now grouped so you can find what you need more easily
 
 ### Fixed
 
