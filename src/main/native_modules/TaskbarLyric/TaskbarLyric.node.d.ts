@@ -37,11 +37,15 @@ declare module '@main/native_modules/TaskbarLyric/TaskbarLyric.node' {
         | { type: 'previous' | 'toggle' | 'next' | 'like' }
         /** 点了封面 */
         | { type: 'open' }
-        | { type: 'error'; message: string };
+        /** info：歌词条显示状态变化的记录，只写日志 */
+        | { type: 'error' | 'info'; message: string };
 
     /** 系统支持（Windows 11 22H2 起），且运行在 MusicFree 里 */
     export function isSupported(): boolean;
-    /** 不支持时返回 false。已经启动过就先停掉再启动 */
+    /**
+     * 不支持时返回 false。已经启动过就先停掉再启动。
+     * 只能在单独的子进程里调用：歌词窗口卡死约 3 秒会结束整个进程（退出码 3），免得一直拖住任务栏。
+     */
     export function start(
         options: ITaskbarLyricOptions,
         onEvent: (event: TaskbarLyricEvent) => void,

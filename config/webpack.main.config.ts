@@ -12,6 +12,7 @@ export const mainConfig: Configuration = {
     entry: {
         index: './src/main/index.ts',
         requestForwarderWorker: './src/infra/requestForwarder/worker.ts',
+        taskbarLyricWorker: './src/main/core/taskbarLyric/worker.ts',
     },
     output: {
         filename: '[name].js',

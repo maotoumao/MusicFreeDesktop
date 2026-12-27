@@ -1,7 +1,7 @@
 /**
  * TaskbarLyric — Windows 任务栏歌词
  *
- * 界面由原生模块在自己的线程里画，这里只做三件事：
+ * 界面由原生模块在单独的子进程里画（见 worker.ts），这里只做三件事：
  *  1. 按设置启停
  *  2. 把播放状态推给它
  *  3. 把点击转成指令
@@ -21,8 +21,7 @@ import { PlayerState } from '@common/constant';
 import { isSameMedia } from '@common/mediaKey';
 import { COVER_SIZE, loadCover, loadDefaultCover } from './cover';
 import { toTaskbarLine } from './line';
-
-type NativeModule = typeof import('@main/native_modules/TaskbarLyric/TaskbarLyric.node');
+import LyricProcess from './lyricProcess';
 
 const OPTION_KEYS: (keyof IAppConfig)[] = [
     'lyric.taskbarLyricSide',
@@ -35,8 +34,11 @@ const COVER_GRACE_MS = 400;
 
 class TaskbarLyric {
     private windowManager!: IWindowManager;
-    private native: NativeModule | null = null;
     private running = false;
+    private readonly process = new LyricProcess(
+        () => this.pushAll(),
+        (event) => this.handleEvent(event),
+    );
     /** 正显示的歌曲。同一首歌的信息更新时，没变的部分不重推，免得封面和歌词闪一下 */
     private shownMusic: IAppState['musicItem'] = null;
     private coverSeq = 0;
@@ -50,20 +52,19 @@ class TaskbarLyric {
         try {
             const native = await import('@main/native_modules/TaskbarLyric/TaskbarLyric.node');
             if (!native.isSupported()) return false;
-            this.native = native;
         } catch (ex) {
             logger.error('Failed to load TaskbarLyric native module', ex);
             return false;
         }
 
         appSync.onStateChange((state, changed) => {
-            if (this.running) this.push(state, changed);
+            if (this.process.ready) this.push(state, changed);
         });
         appConfig.onConfigUpdated((patch) => {
             if ('lyric.enableTaskbarLyric' in patch) {
                 this.toggle();
-            } else if (this.running && OPTION_KEYS.some((key) => key in patch)) {
-                this.native?.setOptions(this.getOptions());
+            } else if (this.process.ready && OPTION_KEYS.some((key) => key in patch)) {
+                this.process.call('setOptions', this.getOptions());
             }
         });
         this.toggle();
@@ -72,22 +73,25 @@ class TaskbarLyric {
 
     public dispose(): void {
         this.running = false;
-        this.native?.stop();
+        this.process.stop();
     }
 
     private toggle(): void {
         const enabled = appConfig.getConfigByKey('lyric.enableTaskbarLyric') ?? false;
-        if (!this.native || enabled === this.running) return;
+        if (enabled === this.running) return;
         if (!enabled) {
             this.dispose();
             return;
         }
-        this.running = this.native.start(this.getOptions(), (event) => this.handleEvent(event));
-        if (this.running) {
-            this.shownMusic = null;
-            const state = appSync.getAppState();
-            this.push(state, state);
-        }
+        this.running = true;
+        this.process.start();
+    }
+
+    private pushAll(): void {
+        this.process.call('start', this.getOptions());
+        this.shownMusic = null;
+        const state = appSync.getAppState();
+        this.push(state, state);
     }
 
     private getOptions(): ITaskbarLyricOptions {
@@ -99,8 +103,6 @@ class TaskbarLyric {
     }
 
     private push(state: Partial<IAppState>, changed: Partial<IAppState>): void {
-        const native = this.native;
-        if (!native) return;
         const clock: ITaskbarLyricClock = state.lyricClock ?? {
             position: 0,
             at: Date.now(),
@@ -114,7 +116,10 @@ class TaskbarLyric {
             const same = isSameMedia(music, shown);
             this.shownMusic = music;
             if (!same || music?.title !== shown?.title || music?.artist !== shown?.artist) {
-                native.setTrack(music && { title: music.title ?? '', artist: music.artist ?? '' });
+                this.process.call(
+                    'setTrack',
+                    music && { title: music.title ?? '', artist: music.artist ?? '' },
+                );
                 // setTrack 会清掉歌词；还是同一首歌时要补发
                 resendLines = same;
             }
@@ -123,10 +128,11 @@ class TaskbarLyric {
             }
         }
         if ('musicItem' in changed || 'isFavorite' in changed) {
-            native.setLiked(state.isFavorite ?? false);
+            this.process.call('setLiked', state.isFavorite ?? false);
         }
         if (resendLines || 'currentLrc' in changed || 'nextLrc' in changed) {
-            native.setLines(
+            this.process.call(
+                'setLines',
                 toTaskbarLine(state.currentLrc, state.nextLrc?.time),
                 toTaskbarLine(state.nextLrc),
                 state.hasLyricTranslation ?? false,
@@ -134,7 +140,7 @@ class TaskbarLyric {
             );
         }
         if ('playerState' in changed || 'lyricClock' in changed) {
-            native.setPlayback(state.playerState === PlayerState.Playing, clock);
+            this.process.call('setPlayback', state.playerState === PlayerState.Playing, clock);
         }
     }
 
@@ -147,7 +153,7 @@ class TaskbarLyric {
         const fallback = this.defaultCover;
         let loaded = false;
         const show = (pixels: Buffer | null) => {
-            if (pixels && seq === this.coverSeq) this.native?.setCover(COVER_SIZE, pixels);
+            if (pixels && seq === this.coverSeq) this.process.call('setCover', COVER_SIZE, pixels);
         };
         const showDefault = async () => {
             const pixels = await fallback;
@@ -186,6 +192,9 @@ class TaskbarLyric {
                 break;
             case 'error':
                 logger.error('TaskbarLyric error', event.message);
+                break;
+            case 'info':
+                logger.info('TaskbarLyric', event.message);
                 break;
         }
     }
