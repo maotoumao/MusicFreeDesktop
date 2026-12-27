@@ -95,7 +95,9 @@ export function DownloadSection() {
                     description={t('settings.download.path_desc')}
                     control={
                         <div className="p-setting__path-picker">
-                            <div className="p-setting__path-display">{effectiveDownloadPath}</div>
+                            <div className="p-setting__path-display" title={effectiveDownloadPath}>
+                                {effectiveDownloadPath}
+                            </div>
                             <Button variant="secondary" size="sm" onClick={handleChoosePath}>
                                 {t('settings.download.change')}
                             </Button>
