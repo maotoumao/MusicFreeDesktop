@@ -43,6 +43,7 @@ const COVER_FETCH_TIMEOUT_MS = 5000;
 const MENU_ID = {
     DESKTOP_LYRIC: 'desktop-lyric',
     LOCK_LYRIC: 'lock-lyric',
+    TASKBAR_LYRIC: 'taskbar-lyric',
     MINIMODE: 'minimode',
     SETTINGS: 'settings',
     EXIT: 'exit',
@@ -233,6 +234,15 @@ class NativeTrayMenu {
             });
         }
 
+        if (globalContext.isTaskbarLyricSupported) {
+            items.push({
+                id: MENU_ID.TASKBAR_LYRIC,
+                label: config['lyric.enableTaskbarLyric']
+                    ? i18n.t('lyric.close_taskbar')
+                    : i18n.t('lyric.open_taskbar'),
+            });
+        }
+
         items.push({ type: 'separator' });
 
         items.push({
@@ -312,6 +322,11 @@ class NativeTrayMenu {
             case MENU_ID.LOCK_LYRIC: {
                 const current = appConfig.getConfigByKey('lyric.lockLyric');
                 appConfig.setConfig({ 'lyric.lockLyric': !current });
+                break;
+            }
+            case MENU_ID.TASKBAR_LYRIC: {
+                const current = appConfig.getConfigByKey('lyric.enableTaskbarLyric');
+                appConfig.setConfig({ 'lyric.enableTaskbarLyric': !current });
                 break;
             }
             case MENU_ID.MINIMODE: {

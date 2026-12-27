@@ -72,6 +72,14 @@ interface _IAppConfig {
     'lyric.enableStatusBarLyric': boolean;
     /** 显示桌面歌词 */
     'lyric.enableDesktopLyric': boolean;
+    /** [win32 only] 显示任务栏歌词 */
+    'lyric.enableTaskbarLyric': boolean;
+    /** 任务栏歌词的位置：托盘旁 / 任务栏最左侧 */
+    'lyric.taskbarLyricSide': 'tray' | 'start';
+    /** 任务栏歌词第二行。auto：整首歌有翻译就显示翻译，否则显示下一句 */
+    'lyric.taskbarLyricSecondLine': 'auto' | 'next' | 'title' | 'none';
+    /** 任务栏歌词的按钮一直显示；关闭时鼠标移上去才出现 */
+    'lyric.taskbarLyricPinButtons': boolean;
     /** 桌面歌词置顶 */
     'lyric.alwaysOnTop': boolean;
     /** 锁定桌面歌词 */

@@ -8,7 +8,7 @@
  * 每帧开销 = 已收集的片段数（当前行与相邻背景行，各至多 300）次比较，
  * 加上进度有变化的那一两个片段的样式写入；与全曲行数无关。
  */
-import { spanProgress } from './timing';
+import { spanProgress } from '@common/karaokeTiming';
 
 /** 写在片段元素上的进度变量，0 ~ 1 */
 export const KARAOKE_PROGRESS_VAR = '--karaoke-progress';

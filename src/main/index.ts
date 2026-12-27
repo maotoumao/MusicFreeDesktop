@@ -23,6 +23,7 @@ import pluginHost from '@infra/pluginHost/main';
 import effectPack from '@infra/effectPack/main';
 import appTray from '@main/core/appTray';
 import appThumbar from '@main/core/appThumbar';
+import taskbarLyric from '@main/core/taskbarLyric';
 import proxyManager from '@main/core/proxyManager';
 import { handleDeepLink, setDeepLinkReady } from '@main/core/deepLink';
 import localPluginDefine from './core/builtinPlugins/localPlugin';
@@ -110,6 +111,8 @@ async function bootstrapInfra(windowManager: IWindowManager) {
     effectPack.setup(windowManager);
     systemUtil.setup(windowManager, appConfig);
     windowDrag.setup();
+    // 托盘菜单要知道支不支持任务栏歌词，先于托盘
+    globalContext.isTaskbarLyricSupported = await taskbarLyric.setup(windowManager);
     await appTray.setup(windowManager);
     appThumbar.setup(windowManager);
     await proxyManager.setup({
@@ -234,6 +237,7 @@ app.on('will-quit', async (event) => {
     isCleaningUp = true;
 
     appTray.dispose();
+    taskbarLyric.dispose();
     playlistManager.dispose();
     const downloadsSettled = downloadManager.dispose();
     requestForwarder.dispose();

@@ -26,7 +26,7 @@ import {
     pickSegments,
     resolveSegmentSpans,
     spanProgress,
-} from '@renderer/common/karaoke/timing';
+} from '@common/karaokeTiming';
 import type { IAppState } from '@appTypes/infra/appSync';
 
 import { parseHexColor, resolveDoubleLineSlot, type IDoubleLineSlot } from './helpers';

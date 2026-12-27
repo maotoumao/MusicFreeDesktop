@@ -28,11 +28,20 @@ const FONT_SIZE_MAX = 80;
 /**
  * 歌词设置
  *
- * 配置项：enableDesktopLyric、alwaysOnTop、lockLyric、showTranslation、showRomanization、doubleLine、
+ * 配置项：enableTaskbarLyric、taskbarLyricSide、taskbarLyricSecondLine、taskbarLyricPinButtons（仅支持的 Windows）、
+ *         enableDesktopLyric、alwaysOnTop、lockLyric、showTranslation、showRomanization、doubleLine、
  *         fontData、fontColor、unplayedColor、enableStroke、strokeColor、fontSize
  */
 export function LyricSection() {
     const { t } = useTranslation();
+    const [enableTaskbarLyric, setEnableTaskbarLyric] = useConfigValue('lyric.enableTaskbarLyric');
+    const [taskbarSide, setTaskbarSide] = useConfigValue('lyric.taskbarLyricSide');
+    const [taskbarSecondLine, setTaskbarSecondLine] = useConfigValue(
+        'lyric.taskbarLyricSecondLine',
+    );
+    const [taskbarPinButtons, setTaskbarPinButtons] = useConfigValue(
+        'lyric.taskbarLyricPinButtons',
+    );
     const [enableDesktopLyric, setEnableDesktopLyric] = useConfigValue('lyric.enableDesktopLyric');
     const [alwaysOnTop, setAlwaysOnTop] = useConfigValue('lyric.alwaysOnTop');
     const [lockLyric, setLockLyric] = useConfigValue('lyric.lockLyric');
@@ -145,6 +154,84 @@ export function LyricSection() {
             title={t('settings.section_name.lyric')}
             subtitle={t('settings.lyric.subtitle')}
         >
+            {window.globalContext.isTaskbarLyricSupported && (
+                <>
+                    <SettingRow
+                        label={t('settings.lyric.enable_taskbar_label')}
+                        description={t('settings.lyric.enable_taskbar_desc')}
+                        control={
+                            <Toggle
+                                checked={enableTaskbarLyric ?? false}
+                                onChange={setEnableTaskbarLyric}
+                            />
+                        }
+                    />
+                    {enableTaskbarLyric && (
+                        <>
+                            <SettingRow
+                                label={t('settings.lyric.taskbar_side_label')}
+                                description={t('settings.lyric.taskbar_side_desc')}
+                                control={
+                                    <Select
+                                        value={taskbarSide ?? 'tray'}
+                                        onChange={setTaskbarSide}
+                                        options={[
+                                            {
+                                                value: 'tray',
+                                                label: t('settings.lyric.taskbar_side_tray'),
+                                            },
+                                            {
+                                                value: 'start',
+                                                label: t('settings.lyric.taskbar_side_start'),
+                                            },
+                                        ]}
+                                    />
+                                }
+                            />
+                            <SettingRow
+                                label={t('settings.lyric.taskbar_second_line_label')}
+                                description={t('settings.lyric.taskbar_second_line_desc')}
+                                control={
+                                    <Select
+                                        value={taskbarSecondLine ?? 'auto'}
+                                        onChange={setTaskbarSecondLine}
+                                        options={[
+                                            {
+                                                value: 'auto',
+                                                label: t('settings.lyric.taskbar_second_line_auto'),
+                                            },
+                                            {
+                                                value: 'next',
+                                                label: t('settings.lyric.taskbar_second_line_next'),
+                                            },
+                                            {
+                                                value: 'title',
+                                                label: t(
+                                                    'settings.lyric.taskbar_second_line_title',
+                                                ),
+                                            },
+                                            {
+                                                value: 'none',
+                                                label: t('settings.lyric.taskbar_second_line_none'),
+                                            },
+                                        ]}
+                                    />
+                                }
+                            />
+                            <SettingRow
+                                label={t('settings.lyric.taskbar_pin_buttons_label')}
+                                description={t('settings.lyric.taskbar_pin_buttons_desc')}
+                                control={
+                                    <Toggle
+                                        checked={taskbarPinButtons ?? false}
+                                        onChange={setTaskbarPinButtons}
+                                    />
+                                }
+                            />
+                        </>
+                    )}
+                </>
+            )}
             <SettingRow
                 label={t('settings.lyric.enable_desktop_label')}
                 description={t('settings.lyric.enable_desktop_desc')}

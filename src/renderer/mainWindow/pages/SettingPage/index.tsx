@@ -1,5 +1,6 @@
-import { useState, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router';
 import {
     SlidersHorizontal,
     PlayCircle,
@@ -42,10 +43,13 @@ const SECTION_MAP: Record<string, () => ReactNode> = {
  *
  * 顶部固定标题 + TabBar，下方独立滚动内容区。
  * 每个 tab 对应一个 section 组件，懒渲染。
+ * 当前 tab 记在路由 state `{ section }` 里：别处跳转时可以直接指定，后退也能回到原来的 tab。
  */
 export default function SettingPage() {
     const { t } = useTranslation();
-    const [activeKey, setActiveKey] = useState('general');
+    const location = useLocation();
+    const navigate = useNavigate();
+    const activeKey = (location.state as { section?: string } | null)?.section ?? 'general';
 
     const sectionTabs: TabItem[] = useMemo(
         () => [
@@ -107,11 +111,17 @@ export default function SettingPage() {
                     <h2 className="p-setting__title">{t('settings.title')}</h2>
                 </div>
 
-                <TabBar items={sectionTabs} activeKey={activeKey} onChange={setActiveKey} />
+                <TabBar
+                    items={sectionTabs}
+                    activeKey={activeKey}
+                    onChange={(section) =>
+                        navigate(location.pathname, { replace: true, state: { section } })
+                    }
+                />
             </div>
 
-            {/* 独立滚动区域 */}
-            <section className="p-setting__body">
+            {/* 独立滚动区域；换 tab 时重建，回到顶部 */}
+            <section key={activeKey} className="p-setting__body">
                 <div className="p-setting__content">{sectionContent}</div>
             </section>
         </div>

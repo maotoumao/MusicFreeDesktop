@@ -20,6 +20,8 @@ declare global {
         platform: NodeJS.Platform;
         /** 是否为 Windows 10 或更高版本 */
         isWin10OrAbove: boolean;
+        /** 能不能用任务栏歌词（系统版本与原生模块都满足） */
+        isTaskbarLyricSupported: boolean;
     }
 
     interface Window {

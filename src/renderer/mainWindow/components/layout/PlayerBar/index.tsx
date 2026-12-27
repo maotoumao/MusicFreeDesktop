@@ -4,13 +4,9 @@
 
 import { SkipBack, SkipForward, Play, Pause, ListMusic, Maximize2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { DesktopLyric } from '@renderer/common/icons';
-import { cn } from '@common/cn';
 import { PlayerState } from '@common/constant';
 import { sourceLabel } from '@common/sourceLabel';
 import trackPlayer from '@renderer/mainWindow/core/trackPlayer';
-import appConfig from '@infra/appConfig/renderer';
-import { useConfigValue } from '@renderer/common/hooks/useConfigValue';
 import { FavoriteButton } from '../../business/FavoriteButton';
 import { DownloadButton } from '../../business/DownloadButton';
 import {
@@ -24,6 +20,7 @@ import { Marquee } from '../../ui/Marquee';
 import { toggleQueueDrawer } from '../QueueDrawer/queueDrawerState';
 import { openFullscreenPlayer } from '../FullscreenPlayer/fullscreenPlayerState';
 import { ProgressBar, TimeDisplay } from './ProgressBar';
+import LyricPopover from './LyricPopover';
 import VolumePopover from './VolumePopover';
 import SpeedPopover from './SpeedPopover';
 import QualityPopover from './QualityPopover';
@@ -49,8 +46,6 @@ export default function PlayerBar() {
     const currentMusic = useCurrentMusic();
     const playerState = usePlayerState();
     const repeatMode = useRepeatMode();
-
-    const [enableDesktopLyric] = useConfigValue('lyric.enableDesktopLyric');
 
     const isPlaying = playerState === PlayerState.Playing;
     const hasMusic = currentMusic != null;
@@ -120,18 +115,7 @@ export default function PlayerBar() {
 
                 {/* ── 中间: 播放控制 ── */}
                 <div className="l-player-bar__center">
-                    <button
-                        className={cn('l-player-bar__ctrl-btn', enableDesktopLyric && 'is-active')}
-                        type="button"
-                        title={t('playback.desktop_lyric')}
-                        onClick={() => {
-                            appConfig.setConfig({
-                                'lyric.enableDesktopLyric': !enableDesktopLyric,
-                            });
-                        }}
-                    >
-                        <DesktopLyric size={15} />
-                    </button>
+                    <LyricPopover />
                     <button
                         className="l-player-bar__ctrl-btn l-player-bar__ctrl-btn--lg"
                         type="button"
