@@ -19,7 +19,7 @@ import {
 } from 'react';
 import type { IParsedLrcSegment } from '@common/lyricParser';
 import { KaraokePainter } from './painter';
-import { resolveSegmentSpans } from './timing';
+import { resolveSegmentSpans } from '@common/karaokeTiming';
 
 interface KaraokeTextProps {
     /** 这一行的片段（先经 pickSegments 检查） */

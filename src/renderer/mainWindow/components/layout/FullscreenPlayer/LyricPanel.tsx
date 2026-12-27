@@ -23,7 +23,7 @@ import {
     findNextLineTime,
     pickSegments,
     resolveLineEnd,
-} from '@renderer/common/karaoke/timing';
+} from '@common/karaokeTiming';
 
 interface LyricPanelProps {
     /** 字号缩放比例 (0.8 ~ 1.3) */

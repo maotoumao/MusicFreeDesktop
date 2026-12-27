@@ -10,7 +10,7 @@ import {
     resolveLineEnd,
     resolveSegmentSpans,
     spanProgress,
-} from './timing';
+} from './karaokeTiming';
 
 const seg = (time: number, text = 'x', end?: number): IParsedLrcSegment =>
     end === undefined ? { time, text } : { time, end, text };

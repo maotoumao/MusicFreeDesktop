@@ -15,8 +15,7 @@ import type { IAudioOutputDevice } from '@appTypes/infra/appConfig';
  * 播放设置
  *
  * 配置项：defaultQuality、whenQualityMissing、clickMusicList、
- *         playError、tryChangeSourceWhenPlayFail、audioOutputDevice、whenDeviceRemoved、
- *         caseSensitiveInSearch
+ *         playError、tryChangeSourceWhenPlayFail、audioOutputDevice、whenDeviceRemoved
  */
 export function PlaybackSection() {
     const { t } = useTranslation();
@@ -31,7 +30,6 @@ export function PlaybackSection() {
         'playMusic.tryChangeSourceWhenPlayFail',
     );
     const [whenDeviceRemoved, setWhenDeviceRemoved] = useConfigValue('playMusic.whenDeviceRemoved');
-    const [caseSensitive, setCaseSensitive] = useConfigValue('playMusic.caseSensitiveInSearch');
 
     // 音频输出设备列表
     const [outputDevices, setOutputDevices] = useState<IAudioOutputDevice[]>([]);
@@ -85,128 +83,117 @@ export function PlaybackSection() {
     );
 
     return (
-        <SettingsCard
-            title={t('settings.section_name.playback')}
-            subtitle={t('settings.playback.subtitle')}
-        >
-            <SettingRow
-                label={t('settings.playback.default_quality_label')}
-                description={t('settings.playback.default_quality_desc')}
-                control={
-                    <Select
-                        value={defaultQuality ?? 'standard'}
-                        onChange={setDefaultQuality}
-                        options={[
-                            { value: 'low', label: t('quality.low') },
-                            { value: 'standard', label: t('quality.standard') },
-                            { value: 'high', label: t('quality.high') },
-                            { value: 'super', label: t('quality.super') },
-                        ]}
-                    />
-                }
-            />
-            <SettingRow
-                label={t('settings.playback.when_quality_missing_label')}
-                description={t('settings.playback.when_quality_missing_desc')}
-                control={
-                    <Select
-                        value={whenQualityMissing ?? 'lower'}
-                        onChange={setWhenQualityMissing}
-                        options={[
-                            { value: 'lower', label: t('settings.playback.play_lower') },
-                            { value: 'higher', label: t('settings.playback.play_higher') },
-                            { value: 'skip', label: t('settings.playback.skip') },
-                        ]}
-                    />
-                }
-            />
-            <SettingRow
-                label={t('settings.playback.double_click_label')}
-                description={t('settings.playback.double_click_desc')}
-                control={
-                    <Select
-                        value={clickMusicList ?? 'replace'}
-                        onChange={setClickMusicList}
-                        options={[
-                            { value: 'normal', label: t('settings.playback.add_to_queue') },
-                            { value: 'replace', label: t('settings.playback.replace_queue') },
-                        ]}
-                    />
-                }
-            />
-            <SettingRow
-                label={t('settings.playback.play_error_label')}
-                description={t('settings.playback.play_error_desc')}
-                control={
-                    <Select
-                        value={playError ?? 'skip'}
-                        onChange={setPlayError}
-                        options={[
-                            { value: 'skip', label: t('settings.playback.skip_to_next') },
-                            { value: 'pause', label: t('settings.playback.pause') },
-                        ]}
-                    />
-                }
-            />
-            <SettingRow
-                label={t('settings.playback.try_change_source_label')}
-                description={t('settings.playback.try_change_source_desc')}
-                control={
-                    <Toggle checked={tryChangeSource ?? false} onChange={setTryChangeSource} />
-                }
-            />
-            <SettingRow
-                label={t('settings.playback.output_device_label')}
-                description={t('settings.playback.output_device_desc')}
-                control={
-                    <Select
-                        value={selectedDeviceId}
-                        onChange={handleDeviceChange}
-                        options={deviceOptions}
-                    />
-                }
-            />
-            <SettingRow
-                label={t('settings.playback.device_removed_label')}
-                description={t('settings.playback.device_removed_desc')}
-                control={
-                    <Select
-                        value={whenDeviceRemoved ?? 'play'}
-                        onChange={setWhenDeviceRemoved}
-                        options={[
-                            { value: 'play', label: t('settings.playback.continue_playing') },
-                            { value: 'pause', label: t('settings.playback.pause') },
-                        ]}
-                    />
-                }
-            />
-            <SettingRow
-                label={t('audio_effect.title')}
-                description={t('settings.playback.audio_effect_desc')}
-                control={
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => navigate(`/${RoutePaths.AudioEffect}`)}
-                    >
-                        {t('common.open')}
-                    </Button>
-                }
-            />
-            <SettingRow
-                label={t('settings.playback.case_sensitive_label')}
-                description={t('settings.playback.case_sensitive_desc')}
-                control={
-                    <Select
-                        value={caseSensitive ? 'true' : 'false'}
-                        onChange={(val) => setCaseSensitive(val === 'true')}
-                        options={[
-                            { value: 'false', label: t('settings.playback.case_insensitive') },
-                            { value: 'true', label: t('settings.playback.case_sensitive') },
-                        ]}
-                    />
-                }
-            />
-        </SettingsCard>
+        <>
+            <SettingsCard title={t('settings.playback.group_quality')}>
+                <SettingRow
+                    label={t('settings.playback.default_quality_label')}
+                    description={t('settings.playback.default_quality_desc')}
+                    control={
+                        <Select
+                            value={defaultQuality ?? 'standard'}
+                            onChange={setDefaultQuality}
+                            options={[
+                                { value: 'low', label: t('quality.low') },
+                                { value: 'standard', label: t('quality.standard') },
+                                { value: 'high', label: t('quality.high') },
+                                { value: 'super', label: t('quality.super') },
+                            ]}
+                        />
+                    }
+                />
+                <SettingRow
+                    label={t('settings.playback.when_quality_missing_label')}
+                    description={t('settings.playback.when_quality_missing_desc')}
+                    control={
+                        <Select
+                            value={whenQualityMissing ?? 'lower'}
+                            onChange={setWhenQualityMissing}
+                            options={[
+                                { value: 'lower', label: t('settings.playback.play_lower') },
+                                { value: 'higher', label: t('settings.playback.play_higher') },
+                                { value: 'skip', label: t('settings.playback.skip') },
+                            ]}
+                        />
+                    }
+                />
+            </SettingsCard>
+            <SettingsCard title={t('settings.playback.group_behavior')}>
+                <SettingRow
+                    label={t('settings.playback.double_click_label')}
+                    description={t('settings.playback.double_click_desc')}
+                    control={
+                        <Select
+                            value={clickMusicList ?? 'replace'}
+                            onChange={setClickMusicList}
+                            options={[
+                                { value: 'normal', label: t('settings.playback.add_to_queue') },
+                                { value: 'replace', label: t('settings.playback.replace_queue') },
+                            ]}
+                        />
+                    }
+                />
+                <SettingRow
+                    label={t('settings.playback.play_error_label')}
+                    description={t('settings.playback.play_error_desc')}
+                    control={
+                        <Select
+                            value={playError ?? 'skip'}
+                            onChange={setPlayError}
+                            options={[
+                                { value: 'skip', label: t('settings.playback.skip_to_next') },
+                                { value: 'pause', label: t('settings.playback.pause') },
+                            ]}
+                        />
+                    }
+                />
+                <SettingRow
+                    label={t('settings.playback.try_change_source_label')}
+                    description={t('settings.playback.try_change_source_desc')}
+                    control={
+                        <Toggle checked={tryChangeSource ?? false} onChange={setTryChangeSource} />
+                    }
+                />
+            </SettingsCard>
+            <SettingsCard title={t('settings.playback.group_output')}>
+                <SettingRow
+                    label={t('settings.playback.output_device_label')}
+                    description={t('settings.playback.output_device_desc')}
+                    control={
+                        <Select
+                            value={selectedDeviceId}
+                            onChange={handleDeviceChange}
+                            options={deviceOptions}
+                        />
+                    }
+                />
+                <SettingRow
+                    label={t('settings.playback.device_removed_label')}
+                    description={t('settings.playback.device_removed_desc')}
+                    control={
+                        <Select
+                            value={whenDeviceRemoved ?? 'play'}
+                            onChange={setWhenDeviceRemoved}
+                            options={[
+                                { value: 'play', label: t('settings.playback.continue_playing') },
+                                { value: 'pause', label: t('settings.playback.pause') },
+                            ]}
+                        />
+                    }
+                />
+                <SettingRow
+                    label={t('audio_effect.title')}
+                    description={t('settings.playback.audio_effect_desc')}
+                    control={
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => navigate(`/${RoutePaths.AudioEffect}`)}
+                        >
+                            {t('common.open')}
+                        </Button>
+                    }
+                />
+            </SettingsCard>
+        </>
     );
 }

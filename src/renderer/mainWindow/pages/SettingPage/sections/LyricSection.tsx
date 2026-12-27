@@ -28,11 +28,22 @@ const FONT_SIZE_MAX = 80;
 /**
  * 歌词设置
  *
- * 配置项：enableDesktopLyric、alwaysOnTop、lockLyric、showTranslation、showRomanization、doubleLine、
+ * 歌词没开时各项也能调：可以先调好样式再打开。
+ *
+ * 配置项：enableTaskbarLyric、taskbarLyricSide、taskbarLyricSecondLine、taskbarLyricPinButtons（仅支持的 Windows）、
+ *         enableDesktopLyric、alwaysOnTop、lockLyric、showTranslation、showRomanization、doubleLine、
  *         fontData、fontColor、unplayedColor、enableStroke、strokeColor、fontSize
  */
 export function LyricSection() {
     const { t } = useTranslation();
+    const [enableTaskbarLyric, setEnableTaskbarLyric] = useConfigValue('lyric.enableTaskbarLyric');
+    const [taskbarSide, setTaskbarSide] = useConfigValue('lyric.taskbarLyricSide');
+    const [taskbarSecondLine, setTaskbarSecondLine] = useConfigValue(
+        'lyric.taskbarLyricSecondLine',
+    );
+    const [taskbarPinButtons, setTaskbarPinButtons] = useConfigValue(
+        'lyric.taskbarLyricPinButtons',
+    );
     const [enableDesktopLyric, setEnableDesktopLyric] = useConfigValue('lyric.enableDesktopLyric');
     const [alwaysOnTop, setAlwaysOnTop] = useConfigValue('lyric.alwaysOnTop');
     const [lockLyric, setLockLyric] = useConfigValue('lyric.lockLyric');
@@ -141,127 +152,208 @@ export function LyricSection() {
     }, []);
 
     return (
-        <SettingsCard
-            title={t('settings.section_name.lyric')}
-            subtitle={t('settings.lyric.subtitle')}
-        >
-            <SettingRow
-                label={t('settings.lyric.enable_desktop_label')}
-                description={t('settings.lyric.enable_desktop_desc')}
-                control={
+        <>
+            {window.globalContext.isTaskbarLyricSupported && (
+                <SettingsCard
+                    title={t('playback.taskbar_lyric')}
+                    subtitle={t('settings.lyric.enable_taskbar_desc')}
+                    action={
+                        <Toggle
+                            checked={enableTaskbarLyric ?? false}
+                            onChange={setEnableTaskbarLyric}
+                            aria-label={t('playback.taskbar_lyric')}
+                        />
+                    }
+                >
+                    <SettingRow
+                        label={t('settings.lyric.taskbar_side_label')}
+                        description={t('settings.lyric.taskbar_side_desc')}
+                        control={
+                            <Select
+                                value={taskbarSide ?? 'tray'}
+                                onChange={setTaskbarSide}
+                                options={[
+                                    {
+                                        value: 'tray',
+                                        label: t('settings.lyric.taskbar_side_tray'),
+                                    },
+                                    {
+                                        value: 'start',
+                                        label: t('settings.lyric.taskbar_side_start'),
+                                    },
+                                ]}
+                            />
+                        }
+                    />
+                    <SettingRow
+                        label={t('settings.lyric.taskbar_second_line_label')}
+                        description={t('settings.lyric.taskbar_second_line_desc')}
+                        control={
+                            <Select
+                                value={taskbarSecondLine ?? 'auto'}
+                                onChange={setTaskbarSecondLine}
+                                options={[
+                                    {
+                                        value: 'auto',
+                                        label: t('settings.lyric.taskbar_second_line_auto'),
+                                    },
+                                    {
+                                        value: 'next',
+                                        label: t('settings.lyric.taskbar_second_line_next'),
+                                    },
+                                    {
+                                        value: 'title',
+                                        label: t('settings.lyric.taskbar_second_line_title'),
+                                    },
+                                    {
+                                        value: 'none',
+                                        label: t('settings.lyric.taskbar_second_line_none'),
+                                    },
+                                ]}
+                            />
+                        }
+                    />
+                    <SettingRow
+                        label={t('settings.lyric.taskbar_pin_buttons_label')}
+                        description={t('settings.lyric.taskbar_pin_buttons_desc')}
+                        control={
+                            <Toggle
+                                checked={taskbarPinButtons ?? false}
+                                onChange={setTaskbarPinButtons}
+                            />
+                        }
+                    />
+                </SettingsCard>
+            )}
+            <SettingsCard
+                title={t('playback.desktop_lyric')}
+                subtitle={t('settings.lyric.enable_desktop_desc')}
+                action={
                     <Toggle
                         checked={enableDesktopLyric ?? false}
                         onChange={setEnableDesktopLyric}
+                        aria-label={t('playback.desktop_lyric')}
                     />
                 }
-            />
-            <SettingRow
-                label={t('settings.lyric.always_on_top_label')}
-                description={t('settings.lyric.always_on_top_desc')}
-                control={<Toggle checked={alwaysOnTop ?? false} onChange={setAlwaysOnTop} />}
-            />
-            <SettingRow
-                label={t('settings.lyric.lock_label')}
-                description={t('settings.lyric.lock_desc')}
-                control={<Toggle checked={lockLyric ?? false} onChange={setLockLyric} />}
-            />
-            <SettingRow
-                label={t('settings.lyric.show_translation_label')}
-                description={t('settings.lyric.show_translation_desc')}
-                control={<Toggle checked={showTranslation ?? true} onChange={setShowTranslation} />}
-            />
-            <SettingRow
-                label={t('settings.lyric.show_romanization_label')}
-                description={t('settings.lyric.show_romanization_desc')}
-                control={
-                    <Toggle checked={showRomanization ?? false} onChange={setShowRomanization} />
-                }
-            />
-            <SettingRow
-                label={t('settings.lyric.double_line_label')}
-                description={t('settings.lyric.double_line_desc')}
-                control={<Toggle checked={doubleLine ?? false} onChange={setDoubleLine} />}
-            />
-            <SettingRow
-                label={t('settings.lyric.font_label')}
-                description={t('settings.lyric.font_desc')}
-                control={
-                    <Select
-                        value={fontData?.family ?? ''}
-                        options={fontOptions}
-                        onChange={handleFontChange}
-                    />
-                }
-            />
-            <SettingRow
-                label={t('settings.lyric.font_size_label')}
-                description={t('settings.lyric.font_size_desc')}
-                control={
-                    <div className="p-setting__font-size-stepper">
-                        <button
-                            type="button"
-                            className="p-setting__font-size-step-btn"
-                            disabled={(fontSize ?? 54) <= FONT_SIZE_MIN}
-                            onClick={() => commitFontSize((fontSize ?? 54) - 1)}
-                        >
-                            −
-                        </button>
-                        <input
-                            type="text"
-                            inputMode="numeric"
-                            className="p-setting__font-size-input"
-                            value={localFontSize}
-                            onChange={handleFontSizeChange}
-                            onBlur={handleFontSizeBlur}
-                            onKeyDown={handleFontSizeKeyDown}
-                        />
-                        <button
-                            type="button"
-                            className="p-setting__font-size-step-btn"
-                            disabled={(fontSize ?? 54) >= FONT_SIZE_MAX}
-                            onClick={() => commitFontSize((fontSize ?? 54) + 1)}
-                        >
-                            +
-                        </button>
-                    </div>
-                }
-            />
-            <SettingRow
-                label={t('settings.lyric.font_color_label')}
-                description={t('settings.lyric.font_color_desc')}
-                control={<ColorPicker value={fontColor ?? '#ffffff'} onChange={setFontColor} />}
-            />
-            <SettingRow
-                label={t('settings.lyric.unplayed_color_label')}
-                description={t('settings.lyric.unplayed_color_desc')}
-                control={
-                    <ColorPicker
-                        // 配置按不可信处理：手改成非字符串时不交给取色器（正则会抛错让整页渲染失败）
-                        value={
-                            typeof unplayedColor === 'string'
-                                ? unplayedColor
-                                : UNPLAYED_COLOR_DEFAULT
-                        }
-                        swatches={UNPLAYED_COLOR_SWATCHES}
-                        onChange={setUnplayedColor}
-                    />
-                }
-            />
-            <SettingRow
-                label={t('settings.lyric.stroke_label')}
-                description={t('settings.lyric.stroke_desc')}
-                control={<Toggle checked={enableStroke ?? true} onChange={setEnableStroke} />}
-            />
-            {(enableStroke ?? true) && (
+            >
                 <SettingRow
-                    label={t('settings.lyric.stroke_color_label')}
-                    description={t('settings.lyric.stroke_color_desc')}
+                    label={t('settings.lyric.always_on_top_label')}
+                    description={t('settings.lyric.always_on_top_desc')}
+                    control={<Toggle checked={alwaysOnTop ?? false} onChange={setAlwaysOnTop} />}
+                />
+                <SettingRow
+                    label={t('settings.lyric.lock_label')}
+                    description={t('settings.lyric.lock_desc')}
+                    control={<Toggle checked={lockLyric ?? false} onChange={setLockLyric} />}
+                />
+                <SettingRow
+                    label={t('settings.lyric.double_line_label')}
+                    description={t('settings.lyric.double_line_desc')}
+                    control={<Toggle checked={doubleLine ?? false} onChange={setDoubleLine} />}
+                />
+                <SettingRow
+                    label={t('settings.lyric.show_translation_label')}
+                    description={t('settings.lyric.show_translation_desc')}
                     control={
-                        <ColorPicker value={strokeColor ?? '#f5c542'} onChange={setStrokeColor} />
+                        <Toggle checked={showTranslation ?? true} onChange={setShowTranslation} />
                     }
                 />
-            )}
-        </SettingsCard>
+                <SettingRow
+                    label={t('settings.lyric.show_romanization_label')}
+                    description={t('settings.lyric.show_romanization_desc')}
+                    control={
+                        <Toggle
+                            checked={showRomanization ?? false}
+                            onChange={setShowRomanization}
+                        />
+                    }
+                />
+            </SettingsCard>
+            <SettingsCard title={t('settings.lyric.group_desktop_style')}>
+                <SettingRow
+                    label={t('settings.lyric.font_label')}
+                    description={t('settings.lyric.font_desc')}
+                    control={
+                        <Select
+                            value={fontData?.family ?? ''}
+                            options={fontOptions}
+                            onChange={handleFontChange}
+                        />
+                    }
+                />
+                <SettingRow
+                    label={t('settings.lyric.font_size_label')}
+                    description={t('settings.lyric.font_size_desc')}
+                    control={
+                        <div className="p-setting__font-size-stepper">
+                            <button
+                                type="button"
+                                className="p-setting__font-size-step-btn"
+                                disabled={(fontSize ?? 54) <= FONT_SIZE_MIN}
+                                onClick={() => commitFontSize((fontSize ?? 54) - 1)}
+                            >
+                                −
+                            </button>
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                className="p-setting__font-size-input"
+                                value={localFontSize}
+                                onChange={handleFontSizeChange}
+                                onBlur={handleFontSizeBlur}
+                                onKeyDown={handleFontSizeKeyDown}
+                            />
+                            <button
+                                type="button"
+                                className="p-setting__font-size-step-btn"
+                                disabled={(fontSize ?? 54) >= FONT_SIZE_MAX}
+                                onClick={() => commitFontSize((fontSize ?? 54) + 1)}
+                            >
+                                +
+                            </button>
+                        </div>
+                    }
+                />
+                <SettingRow
+                    label={t('settings.lyric.font_color_label')}
+                    description={t('settings.lyric.font_color_desc')}
+                    control={<ColorPicker value={fontColor ?? '#ffffff'} onChange={setFontColor} />}
+                />
+                <SettingRow
+                    label={t('settings.lyric.unplayed_color_label')}
+                    description={t('settings.lyric.unplayed_color_desc')}
+                    control={
+                        <ColorPicker
+                            // 配置按不可信处理：手改成非字符串时不交给取色器（正则会抛错让整页渲染失败）
+                            value={
+                                typeof unplayedColor === 'string'
+                                    ? unplayedColor
+                                    : UNPLAYED_COLOR_DEFAULT
+                            }
+                            swatches={UNPLAYED_COLOR_SWATCHES}
+                            onChange={setUnplayedColor}
+                        />
+                    }
+                />
+                <SettingRow
+                    label={t('settings.lyric.stroke_label')}
+                    description={t('settings.lyric.stroke_desc')}
+                    control={<Toggle checked={enableStroke ?? true} onChange={setEnableStroke} />}
+                />
+                {(enableStroke ?? true) && (
+                    <SettingRow
+                        label={t('settings.lyric.stroke_color_label')}
+                        description={t('settings.lyric.stroke_color_desc')}
+                        control={
+                            <ColorPicker
+                                value={strokeColor ?? '#f5c542'}
+                                onChange={setStrokeColor}
+                            />
+                        }
+                    />
+                )}
+            </SettingsCard>
+        </>
     );
 }
 

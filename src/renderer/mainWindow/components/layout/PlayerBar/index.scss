@@ -269,6 +269,57 @@
             padding: var(--space-1-5) 0;
             gap: 0;
         }
+
+        // ── 歌词开关变体 ──
+
+        &--lyric {
+            width: max-content;
+            min-width: 200px;
+            padding: var(--space-2);
+            align-items: stretch;
+            gap: 0;
+        }
+    }
+
+    // ── 歌词开关行（与音效面板的行同高、同字号） ──
+
+    &__lyric-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-6);
+        height: var(--size-control-lg);
+        padding: 0 var(--space-3);
+        font-size: var(--text-body-size);
+        color: var(--color-text-primary);
+        white-space: nowrap;
+
+        &--link {
+            border: none;
+            border-radius: var(--radius-control);
+            background: none;
+            font-family: inherit;
+            cursor: pointer;
+
+            &:hover {
+                background-color: var(--color-fill-subtle-hover);
+            }
+
+            &:focus-visible {
+                outline: none;
+                box-shadow: inset var(--focus-ring);
+            }
+
+            svg {
+                color: var(--color-text-muted);
+            }
+        }
+    }
+
+    &__lyric-separator {
+        height: 1px;
+        margin: var(--space-1) var(--space-3);
+        background-color: var(--color-border-subtle);
     }
 
     // ── 音质选项 ──

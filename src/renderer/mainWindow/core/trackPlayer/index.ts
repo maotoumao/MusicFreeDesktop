@@ -22,8 +22,8 @@ import { REPEAT_MODE_MAP } from '@renderer/common/repeatModeMap';
 import { type IAudioController, createAudioController } from './audioController';
 import PlayQueue from './playQueue';
 import LyricManager from './lyricManager';
-import { setupLyricClock } from './lyricClock';
-import type { ICurrentLyric, IPlayOptions, IResolveSourceOptions } from './types';
+import { getLyricState, setupLyricClock } from './lyricClock';
+import type { IPlayOptions, IResolveSourceOptions } from './types';
 import { isHigherQuality, resolveSourcePreferLocal } from './resolveSourcePreferLocal';
 import { sourceCache } from './sourceCache';
 import { fetchPlaybackSource, localFallback, similarRetry } from './playbackSource';
@@ -40,11 +40,6 @@ import {
 } from './store';
 
 // ─── AppSync 桥接 ───
-
-/** 当前句之后的一句；尚未到第一句时返回第一句（背景人声行不算） */
-function getNextLrc(lyric: ICurrentLyric | null) {
-    return lyric?.parser?.getNextItem(lyric.currentLrc) ?? null;
-}
 
 /**
  * 订阅 store → appSync 桥接。
@@ -71,11 +66,7 @@ function setupAppSyncBridge(): void {
         appSync.syncAppState({ repeatMode: store.get(repeatModeAtom) });
     });
     store.sub(currentLyricAtom, () => {
-        const lyric = store.get(currentLyricAtom);
-        appSync.syncAppState({
-            currentLrc: lyric?.currentLrc ?? null,
-            nextLrc: getNextLrc(lyric),
-        });
+        appSync.syncAppState(getLyricState());
     });
 
     // 收藏状态变化时同步
@@ -100,8 +91,7 @@ function setupAppSyncBridge(): void {
         playerState: store.get(playerStateAtom),
         repeatMode: store.get(repeatModeAtom),
         progress: store.get(progressAtom),
-        currentLrc: store.get(currentLyricAtom)?.currentLrc ?? null,
-        nextLrc: getNextLrc(store.get(currentLyricAtom)),
+        ...getLyricState(),
         isFavorite: getIsFavorite(),
     });
 

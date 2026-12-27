@@ -57,6 +57,7 @@ function createTrayIcon(): Electron.NativeImage {
 const OBSERVED_CONFIG_KEYS: Array<keyof IAppConfig> = [
     'lyric.lockLyric',
     'lyric.enableDesktopLyric',
+    'lyric.enableTaskbarLyric',
 ];
 
 // ─── AppTray 实现 ───
@@ -345,6 +346,22 @@ class AppTray {
                 click: () => {
                     appConfig.setConfig({
                         'lyric.lockLyric': !isLocked,
+                    });
+                },
+            });
+        }
+
+        // ─── 任务栏歌词 ───
+
+        if (globalContext.isTaskbarLyricSupported) {
+            const isTaskbarLyricEnabled = appConfig.getConfigByKey('lyric.enableTaskbarLyric');
+            ctxMenu.push({
+                label: isTaskbarLyricEnabled
+                    ? i18n.t('lyric.close_taskbar')
+                    : i18n.t('lyric.open_taskbar'),
+                click: () => {
+                    appConfig.setConfig({
+                        'lyric.enableTaskbarLyric': !isTaskbarLyricEnabled,
                     });
                 },
             });

@@ -36,7 +36,9 @@ export interface IAppState {
     nextLrc: IParsedLrcItem | null;
     progress: { currentTime: number; duration: number };
     isFavorite: boolean;
-    /** 歌词时钟采样，桌面歌词窗据此在本地外推位置做逐字高亮（只推给歌词窗） */
+    /** 当前歌曲的歌词有没有翻译（整首歌，不逐句变化） */
+    hasLyricTranslation: boolean;
+    /** 歌词时钟采样，桌面歌词窗和任务栏歌词据此在本地外推位置做逐字高亮 */
     lyricClock: ILyricClock;
 }
 

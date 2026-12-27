@@ -68,6 +68,8 @@ export function setupGlobalContext() {
         },
         platform: process.platform,
         isWin10OrAbove,
+        // 要等原生模块加载，由 taskbarLyric.setup 之后填入
+        isTaskbarLyricSupported: false,
     };
 
     ipcMain.on(IPC.GET_GLOBAL_DATA, (evt) => {

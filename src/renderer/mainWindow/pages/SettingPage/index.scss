@@ -148,6 +148,11 @@
         .input {
             min-width: 220px;
         }
+
+        // 只给路径这一行放开最小宽度，长路径才会收窄成省略号，不把按钮挤出卡片
+        &:has(.p-setting__path-picker) {
+            min-width: 0;
+        }
     }
 
     // ── 操作按钮──
@@ -296,13 +301,17 @@
     &__path-picker {
         display: flex;
         align-items: center;
+        min-width: 0;
         gap: var(--space-2);
+
+        .btn {
+            flex-shrink: 0;
+        }
     }
 
     &__path-display {
-        display: flex;
-        align-items: center;
         height: var(--size-control-md);
+        line-height: calc(var(--size-control-md) - 2px); // 减去上下边框，文字垂直居中
         padding: 0 var(--space-3);
         border-radius: var(--radius-control);
         background: var(--color-fill-subtle);

@@ -62,4 +62,5 @@ globalThis.globalContext ??= {
     appPath: { userData: '', temp: '', defaultDownloadPath: '', res: '' },
     platform: process.platform,
     isWin10OrAbove: false,
+    isTaskbarLyricSupported: false,
 };

@@ -14,12 +14,9 @@ import { memo, useEffect } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { SkipBack, SkipForward, Play, Pause, FolderPlus, ListMusic } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { DesktopLyric } from '@renderer/common/icons';
-import { cn } from '@common/cn';
 import { PlayerState } from '@common/constant';
 import formatDuration from '@common/formatDuration';
 import trackPlayer from '@renderer/mainWindow/core/trackPlayer';
-import { useConfigValue } from '@renderer/common/hooks/useConfigValue';
 import {
     useCurrentMusic,
     usePlayerState,
@@ -34,6 +31,7 @@ import { ProgressBar } from '../../ui/ProgressBar';
 import { showModal } from '../../ui/Modal/modalManager';
 import { toggleQueueDrawer } from '../QueueDrawer/queueDrawerState';
 import AudioEffectPopover from '../PlayerBar/AudioEffectPopover';
+import LyricPopover from '../PlayerBar/LyricPopover';
 import QualityPopover from '../PlayerBar/QualityPopover';
 import SpeedPopover from '../PlayerBar/SpeedPopover';
 import VolumePopover from '../PlayerBar/VolumePopover';
@@ -97,15 +95,9 @@ const PlaybackControls = memo(function PlaybackControls() {
     const currentMusic = useCurrentMusic();
     const playerState = usePlayerState();
     const repeatMode = useRepeatMode();
-    const [desktopLyricEnabled, setDesktopLyricEnabled] = useConfigValue(
-        'lyric.enableDesktopLyric',
-    );
 
     const isPlaying = playerState === PlayerState.Playing;
     const { Icon: RepeatIcon, tipKey: repeatTipKey } = REPEAT_MODE_MAP[repeatMode];
-    const desktopLyricTitle = desktopLyricEnabled
-        ? t('lyric.close_desktop')
-        : t('lyric.open_desktop');
 
     return (
         <div className="l-fullscreen-player__bar">
@@ -139,16 +131,7 @@ const PlaybackControls = memo(function PlaybackControls() {
 
                 {/* 中区：播放控制，与主界面底栏同序 */}
                 <div className="l-fullscreen-player__bar-center">
-                    <button
-                        className={cn('l-player-bar__ctrl-btn', desktopLyricEnabled && 'is-active')}
-                        type="button"
-                        title={desktopLyricTitle}
-                        aria-label={t('playback.desktop_lyric')}
-                        aria-pressed={!!desktopLyricEnabled}
-                        onClick={() => setDesktopLyricEnabled(!desktopLyricEnabled)}
-                    >
-                        <DesktopLyric size={15} />
-                    </button>
+                    <LyricPopover />
                     <button
                         className="l-fullscreen-player__ctrl-btn"
                         type="button"
