@@ -502,6 +502,8 @@ class WindowManager implements IWindowManager {
             maxHeight: LYRIC_MAX_HEIGHT,
             resizable: true,
             frame: false,
+            // macOS 会沿透明窗口里的文字勾出一圈灰边和阴影
+            ...(process.platform === 'darwin' && { hasShadow: false }),
             roundedCorners: FRAMELESS_ROUNDED_CORNERS,
             thickFrame: true,
             skipTaskbar: true,
@@ -616,10 +618,6 @@ class WindowManager implements IWindowManager {
                 lyricWindow.setIgnoreMouseEvents(true, { forward: true });
             }
         });
-
-        if (process.platform === 'darwin') {
-            (lyricWindow as any).invalidateShadow?.();
-        }
 
         this.registerWindow('lyric', lyricWindow);
     }
