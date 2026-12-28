@@ -10,7 +10,7 @@ export function useRowContextMenu() {
         showContextMenu(
             'MusicItemMenu',
             { x: e.clientX, y: e.clientY },
-            { musicItems: selectedItems as IMusic.IMusicItem[] },
+            { musicItems: selectedItems as IMusic.IMusicItem[], isLocalLibrary: true },
         );
     }, []);
 }

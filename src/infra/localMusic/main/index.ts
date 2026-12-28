@@ -46,7 +46,6 @@ interface ILocalMusicQueries {
     upsertLocalMusic: Database.Statement;
     deleteLocalMusic: Database.Statement;
     deleteLocalMusicByScanFolder: Database.Statement;
-    deleteLocalMusicByKey: Database.Statement;
     getFilePathByMusicKey: Database.Statement;
     getLocalMusicByScanFolder: Database.Statement;
 
@@ -142,9 +141,6 @@ function createQueries(db: Database.Database): ILocalMusicQueries {
         deleteLocalMusic: db.prepare('DELETE FROM local_music WHERE file_path = ?'),
         deleteLocalMusicByScanFolder: db.prepare(
             'DELETE FROM local_music WHERE scan_folder_id = ?',
-        ),
-        deleteLocalMusicByKey: db.prepare(
-            'DELETE FROM local_music WHERE platform = ? AND music_id = ?',
         ),
         getFilePathByMusicKey: db.prepare(
             'SELECT file_path AS filePath FROM local_music WHERE platform = ? AND music_id = ?',
@@ -315,33 +311,17 @@ class LocalMusicManager {
         ipcMain.handle(
             IPC.DELETE_ITEMS,
             async (_evt, musicBases: IMedia.IMediaBase[]): Promise<void> => {
-                // 1. 查找对应的文件路径并移至回收站
-                const removed: string[] = [];
-                for (const base of musicBases) {
-                    const rows = this.queries.getFilePathByMusicKey.all(
-                        base.platform,
-                        String(base.id),
-                    ) as Array<{ filePath: string }>;
-                    // 同一首歌有多个文件时，下面会删掉全部记录
-                    removed.push(...rows.map((row) => row.filePath));
-                    if (rows[0]) {
-                        try {
-                            await shell.trashItem(rows[0].filePath);
-                        } catch {
-                            // 文件可能已不存在，忽略
-                        }
+                const filePaths = musicBases
+                    .map((item) => this.findFilePath(item))
+                    .filter((filePath) => filePath !== undefined);
+                for (const filePath of filePaths) {
+                    try {
+                        await shell.trashItem(filePath);
+                    } catch {
+                        // 文件可能已不存在，忽略
                     }
                 }
-
-                // 2. 删除 DB 记录
-                const db = this.db.getDatabase();
-                db.transaction(() => {
-                    for (const base of musicBases) {
-                        this.queries.deleteLocalMusicByKey.run(base.platform, String(base.id));
-                    }
-                })();
-
-                this.broadcastPatch({ upserts: [], removed });
+                this.removeFiles(filePaths);
             },
         );
 
@@ -440,6 +420,19 @@ class LocalMusicManager {
             upserts: this.getMusicItems([...parsed, ...refreshed].map((file) => file.filePath)),
             removed: [],
         });
+    }
+
+    /**
+     * 歌曲对应的本地文件。同一首在线歌曲可能下载过多次、有多个文件，
+     * 只认 localPath 指明的那个，对不上时宁可不删。
+     */
+    private findFilePath({ platform, id, localPath }: IMedia.IMediaBase): string | undefined {
+        const rows = this.queries.getFilePathByMusicKey.all(platform, String(id)) as Array<{
+            filePath: string;
+        }>;
+        const matched = rows.find((row) => row.filePath === localPath);
+        // 纯本地歌曲的 id 由路径生成，一首只有一个文件
+        return (matched ?? (platform === LOCAL_PLUGIN_NAME ? rows[0] : undefined))?.filePath;
     }
 
     private removeFiles(filePaths: string[]) {

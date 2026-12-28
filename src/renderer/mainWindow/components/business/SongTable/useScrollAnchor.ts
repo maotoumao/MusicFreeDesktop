@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { rowKey } from './rowKey';
 
 interface IScrollAnchorOptions {
     data: IMusic.IMusicItemBase[];
@@ -9,10 +10,6 @@ interface IScrollAnchorOptions {
     /** 不传则不处理；变化时（换了排序或搜索词）也不处理 */
     anchorKey: string | undefined;
 }
-
-/** 同一首歌可能有两个本地文件，优先按路径区分 */
-const keyOf = (item: IMusic.IMusicItemBase) =>
-    (item as IMusic.IMusicItem).localPath ?? `${item.platform}|${item.id}`;
 
 /**
  * 在可见区域上方增删行时同步调整滚动位置，让正在看的行留在原处。
@@ -49,9 +46,9 @@ export function useScrollAnchor({
         /** 第一个完整可见的行 */
         const firstVisible = Math.ceil(scrolled / rowHeight);
 
-        const indexes = new Map(data.map((item, index) => [keyOf(item), index]));
+        const indexes = new Map(data.map((item, index) => [rowKey(item), index]));
         for (let i = firstVisible; i < previous.data.length; i++) {
-            const index = indexes.get(keyOf(previous.data[i]));
+            const index = indexes.get(rowKey(previous.data[i]));
             if (index === undefined) continue;
             if (index === i) return;
             // 虚拟列表此时还没更新高度，先撑开，否则滚动位置会被截断

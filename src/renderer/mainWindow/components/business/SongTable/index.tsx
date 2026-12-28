@@ -38,6 +38,7 @@ import formatDuration from '@common/formatDuration';
 import appConfig from '@infra/appConfig/renderer';
 import trackPlayer from '../../../core/trackPlayer';
 import { useSongTableSort, type SongTableSortStorageKey } from './useSongTableSort';
+import { rowKey } from './rowKey';
 import { useScrollAnchor } from './useScrollAnchor';
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -174,7 +175,6 @@ interface InternalColumn {
 
 const DND_MODIFIERS = [restrictToVerticalAxis];
 const DEFAULT_ROW_HEIGHT = 48;
-const rowKey = (m: IMedia.IMediaBase) => JSON.stringify([m.platform, String(m.id)]);
 /** 全局滚动容器选择器 */
 const SCROLL_CONTAINER_SELECTOR = '.l-app-shell__content';
 
@@ -620,9 +620,11 @@ export function SongTable({
             let nextIds: Set<string>;
             if (enableSelection) {
                 const id = rowKey(item);
-                const anchor = e.shiftKey
-                    ? dataRef.current.findIndex((m) => isSameMedia(m, anchorRef.current))
-                    : -1;
+                const anchorItem = anchorRef.current;
+                const anchor =
+                    e.shiftKey && anchorItem
+                        ? dataRef.current.findIndex((m) => rowKey(m) === rowKey(anchorItem))
+                        : -1;
                 if (e.ctrlKey || e.metaKey) {
                     // Ctrl+Click: toggle 单个
                     nextIds = new Set(selectedIdsRef.current);

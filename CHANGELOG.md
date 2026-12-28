@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 修复下载路径太长时，设置页的按钮被挤出卡片的问题
 - 修复有声书等大文件较多时，本地音乐扫描特别慢的问题（[#532](https://github.com/maotoumao/MusicFreeDesktop/issues/532)）
 - 修复部分 MP3、M4S 等文件时长显示不对的问题
+- 修复同一首歌有两个本地文件时，删除可能删错文件的问题
 
 ### 安全
 
@@ -80,6 +81,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Buttons in Settings pushed off the card by a long download path
 - Scanning local music was very slow with lots of large files like audiobooks ([#532](https://github.com/maotoumao/MusicFreeDesktop/issues/532))
 - Incorrect durations for some MP3, M4S and other audio files
+- Deleting a song with two local copies could remove the wrong file
 
 ### Security
 

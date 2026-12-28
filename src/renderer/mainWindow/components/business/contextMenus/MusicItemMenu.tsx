@@ -39,6 +39,8 @@ export interface MusicItemMenuContext {
      *   - 其他 → 用户歌单，显示"从歌单内删除"
      */
     sheetId?: string;
+    /** 来自本地音乐页：每一项对应 localPath 指明的文件，不一定是下载记录里的那个 */
+    isLocalLibrary?: boolean;
 }
 
 /** 复制文本到剪贴板并弹出 toast */
@@ -57,7 +59,7 @@ function copyToClipboard(text: string): void {
  *   - 多选：仅显示操作项（批量操作）
  */
 export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
-    const { musicItems, sheetId: playlistId } = ctx;
+    const { musicItems, sheetId: playlistId, isLocalLibrary = false } = ctx;
     const items = Array.isArray(musicItems) ? musicItems : [musicItems];
     const isSingle = items.length === 1;
 
@@ -293,7 +295,16 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
                                   count: items.length,
                               }),
                         confirmDanger: true,
-                        onConfirm: () => removeDownloads(true),
+                        onConfirm: () => {
+                            const [item] = items;
+                            const downloaded = downloadManager.isDownloaded(item);
+                            // 同一首歌的另一个文件：只删它，下载记录和记录里的文件都保留
+                            if (isLocalLibrary && item.localPath !== downloaded?.path) {
+                                localMusic.deleteItems(items);
+                            } else {
+                                removeDownloads(true);
+                            }
+                        },
                     });
                 },
             });
