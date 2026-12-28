@@ -8,7 +8,12 @@
  */
 
 import { CONTEXT_BRIDGE_KEY } from './common/constant';
-import type { IScanFolder, IScanProgress, IScanResult } from '@appTypes/infra/localMusic';
+import type {
+    ILibraryPatch,
+    IScanFolder,
+    IScanProgress,
+    IScanResult,
+} from '@appTypes/infra/localMusic';
 
 // ─── Preload Bridge ───
 
@@ -17,10 +22,11 @@ interface IMod {
 
     getScanFolders(): Promise<IScanFolder[]>;
     syncScanFolders(folderPaths: string[]): Promise<IScanResult>;
+    cancelScan(): Promise<void>;
 
     deleteItems(musicBases: IMedia.IMediaBase[]): Promise<void>;
 
-    onLibraryChanged(cb: () => void): () => void;
+    onLibraryChanged(cb: (patch: ILibraryPatch) => void): () => void;
     onScanProgress(cb: (progress: IScanProgress) => void): () => void;
 
     updateMusicItemMetadata(
@@ -56,7 +62,7 @@ class LocalMusicRenderer {
 
     // ─── 事件 ───
 
-    public onLibraryChanged(cb: () => void): () => void {
+    public onLibraryChanged(cb: (patch: ILibraryPatch) => void): () => void {
         return mod.onLibraryChanged(cb);
     }
 
@@ -69,7 +75,7 @@ class LocalMusicRenderer {
     /**
      * 更新本地歌曲的标题、艺术家、专辑。
      * 仅对 platform === LOCAL_PLUGIN_NAME 的歌曲有效。
-     * 修改后会触发 LIBRARY_CHANGED 广播，UI 自动刷新。
+     * 修改后会触发 LIBRARY_CHANGED 广播，UI 更新这一行。
      *
      * @returns fileTagWritten — 是否成功写入了文件标签
      */
@@ -97,6 +103,11 @@ class LocalMusicRenderer {
      */
     public syncScanFolders(folderPaths: string[]): Promise<IScanResult> {
         return mod.syncScanFolders(folderPaths);
+    }
+
+    /** 停止正在进行的扫描；已入库的歌曲保留，下次扫描接着来 */
+    public cancelScan(): Promise<void> {
+        return mod.cancelScan();
     }
 }
 

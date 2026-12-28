@@ -17,14 +17,15 @@ const mod = {
     getScanFolders: () => ipcRenderer.invoke(IPC.GET_SCAN_FOLDERS),
     syncScanFolders: (folderPaths: string[]) =>
         ipcRenderer.invoke(IPC.SYNC_SCAN_FOLDERS, folderPaths),
+    cancelScan: (): Promise<void> => ipcRenderer.invoke(IPC.CANCEL_SCAN),
 
     // ─── 删除 ───
     deleteItems: (musicBases: IMedia.IMediaBase[]): Promise<void> =>
         ipcRenderer.invoke(IPC.DELETE_ITEMS, musicBases),
 
     // ─── 事件监听 ───
-    onLibraryChanged: (cb: () => void): (() => void) => {
-        const handler = () => cb();
+    onLibraryChanged: (cb: (patch: unknown) => void): (() => void) => {
+        const handler = (_evt: Electron.IpcRendererEvent, patch: unknown) => cb(patch);
         ipcRenderer.on(IPC.LIBRARY_CHANGED, handler);
         return () => {
             ipcRenderer.removeListener(IPC.LIBRARY_CHANGED, handler);

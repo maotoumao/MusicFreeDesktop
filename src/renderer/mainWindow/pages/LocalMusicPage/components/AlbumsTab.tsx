@@ -16,6 +16,7 @@ import { SongTable } from '../../../components/business/SongTable';
 import { StatusPlaceholder } from '../../../components/ui/StatusPlaceholder';
 import { ScrollArea } from '../../../components/ui/ScrollArea';
 import { useStatusColumn, useRowContextMenu, useSelection } from '../hooks';
+import { LocalMusicEmpty } from './LocalMusicEmpty';
 import type { HideableColumn } from '../../../components/business/SongTable';
 import { filteredLocalMusicAtom, albumListAtom } from '../store';
 
@@ -90,14 +91,7 @@ export function AlbumsTab({ isEmpty, searchKeyword }: AlbumsTabProps) {
     const statusColumn = useStatusColumn();
 
     if (isEmpty) {
-        return (
-            <StatusPlaceholder
-                status={RequestStatus.Done}
-                isEmpty={isEmpty}
-                emptyTitle={t('local_music.empty_title')}
-                emptyDescription={t('local_music.empty_desc')}
-            />
-        );
+        return <LocalMusicEmpty />;
     }
 
     return (

@@ -48,6 +48,13 @@
         animation: p-local-music-spin 1.2s linear infinite;
     }
 
+    &__scan-progress {
+        font-size: var(--text-caption-size);
+        line-height: var(--text-caption-leading);
+        color: var(--color-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
     // ── TabBar + 搜索框行 ──
     &__tab-row {
         display: flex;

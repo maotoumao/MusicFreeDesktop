@@ -2,11 +2,26 @@
  * 共享的音频文件元数据解析函数。
  *
  * 统一 music-metadata 调用 + CJK 编码修正逻辑，
- * 供 localPlugin（导入）和 metadataParser（扫描）共同使用。
+ * 供 localPlugin（主进程）和扫描子进程共同使用。
  */
 
-import type { ICommonTagsResult, IFormat, ILyricsTag, IPicture } from 'music-metadata';
+import type {
+    IAudioMetadata,
+    ICommonTagsResult,
+    IFormat,
+    ILyricsTag,
+    IPicture,
+} from 'music-metadata';
+import fsp from 'fs/promises';
 import type { IAudioFormat } from '@appTypes/infra/localMusic';
+import {
+    measureFragmentedMp4,
+    measureMpeg,
+    measureOgg,
+    readMpegHeaderDuration,
+    type IAudioDuration,
+} from './audioDuration';
+import { AudioFile, detectMime, findArtworkRange, getId3v2Size } from './audioFile';
 
 /** 需要特殊处理的编码 */
 const SPECIAL_ENCODINGS = new Set(['GB2312', 'GB18030', 'GBK', 'Big5']);
@@ -16,6 +31,8 @@ export interface ParseAudioMetaOptions {
     skipCovers?: boolean;
     /** 跳过歌词提取 */
     skipLyrics?: boolean;
+    /** 要读较多数据才能得到时长时先不算，结果里标记 needsDuration */
+    deferDuration?: boolean;
 }
 
 export interface ParsedAudioMeta {
@@ -29,10 +46,14 @@ export interface ParsedAudioMeta {
     rawLrc?: string;
     /** 编码参数 */
     audio?: IAudioFormat;
+    /** 时长还没算（仅在 deferDuration 时出现） */
+    needsDuration?: boolean;
+    /** 文件打不开或读取出错（被占用、没有权限等），其余字段都没有值 */
+    isUnreadable?: boolean;
 }
 
 /** 编码短名：MP4 的 container 是 ftyp 品牌列表（如 M4A/isom/iso2），按编码区分 AAC / ALAC */
-function getCodecName({ container = '', codec = '' }: IFormat): string | undefined {
+function getCodecName({ container = '', codec = '', trackInfo }: IFormat): string | undefined {
     if (container === 'FLAC') return 'FLAC';
     if (container === 'MPEG') return 'MP3';
     if (container === 'WAVE') return 'WAV';
@@ -42,13 +63,19 @@ function getCodecName({ container = '', codec = '' }: IFormat): string | undefin
     if (container.startsWith("Monkey's Audio")) return 'APE';
     if (codec === 'ALAC') return 'ALAC';
     if (codec.startsWith('MPEG-4/')) return 'AAC';
-    return codec || container || undefined;
+    // MP4 里的 FLAC / Opus，解析库只在音轨信息里给出 <fLaC> 这样的名字
+    const name = codec || trackInfo?.[0]?.codecName?.replace(/[<>]/g, '') || container;
+    if (/^opus$/i.test(name)) return 'Opus';
+    if (/^flac$/i.test(name)) return 'FLAC';
+    if (name === 'MPEG/L3') return 'MP3';
+    return name || undefined;
 }
 
 function getAudioFormat(format: IFormat): IAudioFormat {
+    const codec = getCodecName(format);
     return {
-        codec: getCodecName(format),
-        lossless: format.lossless,
+        codec,
+        lossless: format.lossless ?? (codec === 'FLAC' ? true : undefined),
         bitrate: format.bitrate ? Math.round(format.bitrate) : undefined,
         sampleRate: format.sampleRate,
         bitsPerSample: format.bitsPerSample,
@@ -137,14 +164,82 @@ function formatLrcTime(ms: number): string {
     return `[${min}:${sec}]`;
 }
 
-/** 只解析编码参数：不读封面，不逐帧计算时长。解析失败时返回 undefined */
-export async function parseAudioFormat(filePath: string): Promise<IAudioFormat | undefined> {
+interface ILoadedMetadata {
+    metadata: IAudioMetadata;
+    /** 自行算出的时长和码率，替换解析库给的；null 表示算不出来 */
+    measured?: Partial<IAudioDuration> | null;
+    needsDuration?: boolean;
+}
+
+/** 没有时长信息的 MP3 / ADTS：要读较多数据才能算出来 */
+function isMpegStream(format: IFormat): boolean {
+    return format.container === 'MPEG' || !!format.container?.startsWith('ADTS');
+}
+
+/** 系统报的读写错误（带 syscall），区别于文件内容无法解析 */
+function isReadError(error: unknown): boolean {
+    return Boolean((error as NodeJS.ErrnoException | undefined)?.syscall);
+}
+
+function withMeasured({ metadata, measured }: ILoadedMetadata): IFormat {
+    if (measured === undefined) return metadata.format;
+    return {
+        ...metadata.format,
+        duration: measured?.duration,
+        bitrate: measured?.bitrate ?? metadata.format.bitrate,
+    };
+}
+
+async function loadMetadata(
+    filePath: string,
+    skipCovers: boolean,
+    deferDuration: boolean,
+): Promise<ILoadedMetadata> {
+    const { parseBlob } = await import('music-metadata');
+    const handle = await fsp.open(filePath, 'r');
     try {
-        const { parseFile } = await import('music-metadata');
-        const metadata = await parseFile(filePath, { skipCovers: true });
-        return metadata.format ? getAudioFormat(metadata.format) : undefined;
-    } catch {
-        return undefined;
+        const file = await AudioFile.create(handle);
+        const id3Size = await getId3v2Size(file);
+        file.type = await detectMime(file, filePath, id3Size);
+        const parse = (): Promise<IAudioMetadata> =>
+            parseBlob(file as unknown as Blob, { skipCovers, duration: false });
+
+        if (file.type === 'audio/mp4') {
+            const fragmented = await measureFragmentedMp4(file).catch((error): null => {
+                if (isReadError(error)) throw error;
+                return null;
+            });
+            if (fragmented) {
+                const { size } = file;
+                file.size = fragmented.firstFragment;
+                const metadata = await parse();
+                const { duration } = fragmented;
+                // 有视频时不能按文件大小算音频码率
+                const bitrate = metadata.format.hasVideo ? undefined : (size * 8) / duration;
+                return { metadata, measured: { duration, bitrate } };
+            }
+        }
+
+        if (skipCovers && id3Size > 0) {
+            const artwork = await findArtworkRange(file, id3Size);
+            if (artwork) file.setZeroRange(...artwork);
+        }
+
+        const metadata = await parse();
+        const { format } = metadata;
+        if (isMpegStream(format)) {
+            // 解析库只看前 3 帧判断固定码率，它给的时长不可信，以首帧写明的总帧数为准
+            const written = await readMpegHeaderDuration(file, id3Size);
+            if (written) return { metadata, measured: written };
+            if (deferDuration) return { metadata, measured: null, needsDuration: true };
+            return { metadata, measured: await measureMpeg(file, id3Size) };
+        }
+        if (file.type === 'audio/ogg' && !format.duration) {
+            return { metadata, measured: await measureOgg(file, format.sampleRate) };
+        }
+        return { metadata };
+    } finally {
+        await handle.close();
     }
 }
 
@@ -157,15 +252,20 @@ export async function parseAudioMeta(
     filePath: string,
     options?: ParseAudioMetaOptions,
 ): Promise<ParsedAudioMeta> {
-    const { skipCovers = false, skipLyrics = false } = options ?? {};
+    const { skipCovers = false, skipLyrics = false, deferDuration = false } = options ?? {};
 
     try {
         const { parseFile, TimestampFormat } = await import('music-metadata');
-        const metadata = await parseFile(filePath, {
-            duration: true,
+        const loaded: ILoadedMetadata = await loadMetadata(
+            filePath,
             skipCovers,
+            deferDuration,
+        ).catch(async (error) => {
+            if (isReadError(error)) throw error;
+            // 按内容解析失败时，退回解析库按扩展名处理的方式
+            return { metadata: await parseFile(filePath, { duration: false, skipCovers }) };
         });
-        const common = metadata?.common;
+        const { common } = loaded.metadata;
         if (!common) return {};
 
         await fixCJKEncoding(common);
@@ -175,8 +275,10 @@ export async function parseAudioMeta(
         if (common.title) result.title = common.title;
         if (common.artist) result.artist = common.artist;
         if (common.album) result.album = common.album;
-        if (metadata.format?.duration) result.duration = metadata.format.duration;
-        if (metadata.format) result.audio = getAudioFormat(metadata.format);
+        const format = withMeasured(loaded);
+        if (format.duration) result.duration = format.duration;
+        result.audio = getAudioFormat(format);
+        if (loaded.needsDuration) result.needsDuration = true;
 
         if (!skipCovers && common.picture?.[0]) {
             result.artwork = getB64Picture(common.picture[0]);
@@ -197,7 +299,7 @@ export async function parseAudioMeta(
         }
 
         return result;
-    } catch {
-        return {};
+    } catch (error) {
+        return isReadError(error) ? { isUnreadable: true } : {};
     }
 }

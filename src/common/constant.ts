@@ -97,13 +97,18 @@ export const SUPPORTED_AUDIO_EXTS = new Set([
     '.mp4',
     '.m4s',
     '.m4a',
+    '.m4b',
     '.flac',
     '.wav',
     '.ogg',
+    '.oga',
     '.aac',
     '.wma',
     '.ape',
     '.opus',
+    '.webm',
+    '.weba',
+    '.mka',
 ]);
 
 /** 音效包扩展名（「打开方式」与拖入窗口时按它分流到音效导入） */

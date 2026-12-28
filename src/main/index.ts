@@ -239,6 +239,7 @@ app.on('will-quit', async (event) => {
     appTray.dispose();
     taskbarLyric.dispose();
     playlistManager.dispose();
+    localMusic.dispose();
     const downloadsSettled = downloadManager.dispose();
     requestForwarder.dispose();
     shortCut.dispose();

@@ -1,28 +1,28 @@
 import { useState, useMemo, useCallback, useDeferredValue, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai/react';
-import { FolderSearch, Search, RefreshCw } from 'lucide-react';
+import { FolderSearch, Search } from 'lucide-react';
 import { RequestStatus } from '@common/constant';
 import { useConfigValue } from '@renderer/common/hooks/useConfigValue';
 import { TabBar, type TabItem } from '../../components/ui/TabBar';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { SongTable } from '../../components/business/SongTable';
-import { StatusPlaceholder } from '../../components/ui/StatusPlaceholder';
 import { showModal } from '../../components/ui/Modal/modalManager';
 import { useStatusColumn, useRowContextMenu, useSelection } from './hooks';
 import {
     filteredLocalMusicAtom,
     localMusicLoadingAtom,
     totalCountAtom,
-    artistListAtom,
-    albumListAtom,
-    scanningAtom,
+    artistCountAtom,
+    albumCountAtom,
     ensureLocalMusicStore,
 } from './store';
 import { ArtistsTab } from './components/ArtistsTab';
 import { AlbumsTab } from './components/AlbumsTab';
 import { FoldersTab } from './components/FoldersTab';
+import { LocalMusicEmpty } from './components/LocalMusicEmpty';
+import { ScanStatus } from './components/ScanStatus';
 import type { HideableColumn } from '../../components/business/SongTable';
 import './index.scss';
 
@@ -77,9 +77,8 @@ export default function LocalMusicPage() {
     const allSongs = useAtomValue(filteredLocalMusicAtom);
     const loading = useAtomValue(localMusicLoadingAtom);
     const totalCount = useAtomValue(totalCountAtom);
-    const artistList = useAtomValue(artistListAtom);
-    const albumList = useAtomValue(albumListAtom);
-    const scanning = useAtomValue(scanningAtom);
+    const artistCount = useAtomValue(artistCountAtom);
+    const albumCount = useAtomValue(albumCountAtom);
 
     // ── Tab 项（带计数） ──
     const tabItems = useMemo<TabItem[]>(() => {
@@ -93,14 +92,14 @@ export default function LocalMusicPage() {
             let label = tabLabels[key];
             if (key === 'songs' && totalCount > 0) {
                 label += ` (${totalCount})`;
-            } else if (key === 'artists' && artistList.length > 0) {
-                label += ` (${artistList.length})`;
-            } else if (key === 'albums' && albumList.length > 0) {
-                label += ` (${albumList.length})`;
+            } else if (key === 'artists' && artistCount > 0) {
+                label += ` (${artistCount})`;
+            } else if (key === 'albums' && albumCount > 0) {
+                label += ` (${albumCount})`;
             }
             return { key, label };
         });
-    }, [t, totalCount, artistList.length, albumList.length]);
+    }, [t, totalCount, artistCount, albumCount]);
 
     // ── 搜索过滤（仅 songs Tab） ──
     const filteredSongs = useMemo(() => {
@@ -135,7 +134,7 @@ export default function LocalMusicPage() {
             <div className="p-local-music__header">
                 <div className="p-local-music__title-row">
                     <h2 className="p-local-music__title">{t('local_music.title')}</h2>
-                    {scanning && <RefreshCw size={20} className="p-local-music__scan-indicator" />}
+                    <ScanStatus />
                 </div>
                 <Button
                     variant="secondary"
@@ -169,12 +168,7 @@ export default function LocalMusicPage() {
             <div className="p-local-music__body">
                 {activeTab === 'songs' &&
                     (isEmpty ? (
-                        <StatusPlaceholder
-                            status={loading ? RequestStatus.Pending : RequestStatus.Done}
-                            isEmpty={isEmpty}
-                            emptyTitle={t('local_music.empty_title')}
-                            emptyDescription={t('local_music.empty_desc')}
-                        />
+                        <LocalMusicEmpty />
                     ) : (
                         <SongTable
                             data={filteredSongs}
@@ -184,6 +178,7 @@ export default function LocalMusicPage() {
                             hideColumns={hideColumns}
                             enableSort
                             sortStorageKey="localMusic.sort"
+                            scrollAnchorKey={deferredSearch}
                             showQuality
                             {...selectionProps}
                         />
