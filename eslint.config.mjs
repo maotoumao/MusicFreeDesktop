@@ -70,7 +70,6 @@ export default defineConfig([
         // 本规则之前就已超长的文件：名单只减不增，改它们时净增量压到一两行调用
         files: [
             'src/infra/downloadManager/main/index.ts',
-            'src/infra/localMusic/main/index.ts',
             'src/infra/playlist/main/index.ts',
             'src/infra/playlist/renderer/index.ts',
             'src/infra/pluginManager/main/index.ts',

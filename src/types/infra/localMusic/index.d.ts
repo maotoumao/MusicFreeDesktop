@@ -50,12 +50,21 @@ export interface IScanFolder {
     createdAt: number;
 }
 
-/** 扫描进度 */
+/** 扫描进度（多个文件夹累计） */
 export interface IScanProgress {
-    phase: 'discovering' | 'diffing' | 'parsing' | 'done';
+    /**
+     * - `discovering`：正在列目录，同时已经在解析，total 还会增加
+     * - `parsing`：目录列完了，继续解析
+     * - `measuring`：歌曲都已入库，正在补时长
+     * - `done`：没有扫描在进行
+     */
+    phase: 'discovering' | 'parsing' | 'measuring' | 'done';
+    /** 已处理的文件数 */
     scanned: number;
+    /** 需要处理的文件数（没有变化的不算） */
     total: number;
-    current?: string;
+    /** 启动后的自动扫描，不需要向用户展示进度 */
+    silent?: boolean;
 }
 
 /** 扫描结果摘要 */
@@ -67,26 +76,66 @@ export interface IScanResult {
     elapsed: number;
 }
 
-/** 文件信息（扫描引擎产出） */
-export interface IFileInfo {
+/** 歌曲库的变化：先应用 upserts 再应用 removed */
+export interface ILibraryPatch {
+    upserts: IMusic.IMusicItem[];
+    /** 文件路径 */
+    removed: string[];
+}
+
+// ─── 主进程 ↔ 扫描子进程 ───
+
+/** 数据库里已有的文件，用来判断哪些有变化 */
+export interface IKnownFile {
+    filePath: string;
+    size: number | null;
+    mtime: number | null;
+    /** 时长和编码参数是否已算完 */
+    hasFormat: boolean;
+}
+
+export interface IScanRequest {
+    folderPath: string;
+    excludedPaths: string[];
+    known: IKnownFile[];
+}
+
+/** 新增或有变化的文件 */
+export interface IParsedFile {
     filePath: string;
     size: number;
     mtime: number;
+    title?: string;
+    artist?: string;
+    album?: string;
+    duration?: number;
+    audio?: IAudioFormat;
+    /** 时长要读较多数据才能算，稍后随 refreshed 给出 */
+    needsDuration?: boolean;
 }
 
-/** 目录发现结果 */
-export interface IDiscoverResult {
-    files: IFileInfo[];
-    /** 读取失败的目录（无权限、设备已断开等） */
-    unreadableDirs: string[];
+/** 只重算了时长和编码参数的文件，标题等信息保持不变 */
+export interface IRefreshedFile {
+    filePath: string;
+    size: number;
+    mtime: number;
+    duration?: number;
+    audio?: IAudioFormat;
 }
 
-/** 增量 diff 结果 */
-export interface IDiffResult {
-    added: IFileInfo[];
-    changed: IFileInfo[];
-    removed: string[];
-    unchanged: number;
-    /** 未变更但尚未解析编码参数（codec 为 NULL）的文件路径 */
-    missingFormat: string[];
-}
+export type ScanEvent =
+    | {
+          type: 'batch';
+          parsed: IParsedFile[];
+          refreshed: IRefreshedFile[];
+          progress: Pick<IScanProgress, 'phase' | 'scanned' | 'total'>;
+      }
+    | {
+          type: 'done';
+          /** 已不在磁盘上的文件 */
+          removed: string[];
+          added: number;
+          updated: number;
+          unchanged: number;
+      }
+    | { type: 'error'; message: string };

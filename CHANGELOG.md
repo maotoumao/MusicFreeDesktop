@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - 支持在音效设置里调高音量（[#780](https://github.com/maotoumao/MusicFree/discussions/780)）
 - 支持在 Windows 11 任务栏显示歌词和切歌（[#527](https://github.com/maotoumao/MusicFreeDesktop/issues/527)）
+- 支持扫描和播放本地 .m4b、.webm、.weba、.mka、.oga 文件
 
 ### 变更
 
@@ -24,6 +25,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 推荐歌单的「默认」分类单独列出，选了其他分类也能切回来
 - 更新插件时，即使版本号没变，只要内容有变化也会更新
 - 设置项分组了，找起来更方便
+- 扫描本地音乐时，歌曲会陆续出现在列表里，也能查看进度、随时停止（[#532](https://github.com/maotoumao/MusicFreeDesktop/issues/532)）
 
 ### 修复
 
@@ -31,6 +33,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 修复英文界面下，本地歌曲的来源标签仍显示「本地」的问题
 - 修复 macOS 桌面歌词的文字外圈有一层灰边和阴影的问题
 - 修复下载路径太长时，设置页的按钮被挤出卡片的问题
+- 修复有声书等大文件较多时，本地音乐扫描特别慢的问题（[#532](https://github.com/maotoumao/MusicFreeDesktop/issues/532)）
+- 修复部分 MP3、M4S 等文件时长显示不对的问题
 
 ### 安全
 
@@ -57,6 +61,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - You can now boost the volume in Sound Effects ([#780](https://github.com/maotoumao/MusicFree/discussions/780))
 - View lyrics and switch tracks from the Windows 11 taskbar ([#527](https://github.com/maotoumao/MusicFreeDesktop/issues/527))
+- You can now scan and play local .m4b, .webm, .weba, .mka and .oga files
 
 ### Changed
 
@@ -65,6 +70,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Recommended playlists now have a separate Default category you can always switch back to
 - Updating a plugin now picks up changed content even if its version number is the same
 - Settings are now grouped so you can find what you need more easily
+- Songs appear in Local Music as they’re found. You can track progress or stop the scan at any time ([#532](https://github.com/maotoumao/MusicFreeDesktop/issues/532))
 
 ### Fixed
 
@@ -72,6 +78,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - The source label for local songs still appeared in Chinese when the app was set to English
 - Gray outline and shadow around desktop lyrics on macOS
 - Buttons in Settings pushed off the card by a long download path
+- Scanning local music was very slow with lots of large files like audiobooks ([#532](https://github.com/maotoumao/MusicFreeDesktop/issues/532))
+- Incorrect durations for some MP3, M4S and other audio files
 
 ### Security
 

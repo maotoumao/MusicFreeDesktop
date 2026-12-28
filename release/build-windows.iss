@@ -79,6 +79,10 @@ Root: HKA; Subkey: "Software\Classes\.aac\OpenWithProgids"; ValueType: string; V
 Root: HKA; Subkey: "Software\Classes\.wma\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.ape\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.opus\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.m4b\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.oga\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.weba\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.mka\OpenWithProgids"; ValueType: string; ValueName: "MusicFree.AudioFile"; ValueData: ""; Flags: uninsdeletevalue
 ; Effect packs (.mfeffect) open with MusicFree by default
 Root: HKA; Subkey: "Software\Classes\MusicFree.EffectPack"; ValueType: string; ValueName: ""; ValueData: "MusicFree Effect Pack"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\MusicFree.EffectPack\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"

@@ -38,6 +38,7 @@ import formatDuration from '@common/formatDuration';
 import appConfig from '@infra/appConfig/renderer';
 import trackPlayer from '../../../core/trackPlayer';
 import { useSongTableSort, type SongTableSortStorageKey } from './useSongTableSort';
+import { useScrollAnchor } from './useScrollAnchor';
 
 // ────────────────────────────────────────────────────────────────────────────
 // Types
@@ -134,6 +135,9 @@ export interface SongTableProps {
 
     /** 需要隐藏的列（标题列不可隐藏） */
     hideColumns?: HideableColumn[];
+
+    /** 传入后，data 增删行时保持可见的行不动；它变化时（如换了搜索词）不保持 */
+    scrollAnchorKey?: string;
 
     /** 显示音质列（本地歌显示编码参数，已下载歌显示下载音质） @default false */
     showQuality?: boolean;
@@ -328,6 +332,7 @@ export function SongTable({
     hideColumns = appConfig.getConfigByKey('normal.musicListHideColumns'),
     enableSort = false,
     sortStorageKey,
+    scrollAnchorKey,
     showQuality = false,
     scrollParent: externalScrollParent,
     className,
@@ -547,6 +552,16 @@ export function SongTable({
             return result * dir;
         });
     }, [data, enableSort, sortColumn, sortDirection, collator]);
+    useScrollAnchor({
+        data: sortedData,
+        rowHeight,
+        container: containerEl,
+        scrollParent,
+        anchorKey:
+            scrollAnchorKey !== undefined
+                ? `${scrollAnchorKey}|${sortColumn}|${sortDirection}`
+                : undefined,
+    });
 
     dataRef.current = sortedData;
     indexLabelRef.current = indexLabel;

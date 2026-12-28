@@ -1,14 +1,12 @@
 /** contextBridge key */
 export const CONTEXT_BRIDGE_KEY = '@infra/local-music';
 
-/** metadata 解析批大小 */
-export const SCAN_BATCH_SIZE = 100;
-
 /** IPC 通道 */
 export const IPC = {
     // ─── 扫描文件夹管理 ───
     GET_SCAN_FOLDERS: '@infra/local-music/get-scan-folders',
     SYNC_SCAN_FOLDERS: '@infra/local-music/sync-scan-folders',
+    CANCEL_SCAN: '@infra/local-music/cancel-scan',
 
     // ─── 获取全量歌曲列表 ───
     GET_ALL_MUSIC_ITEMS: '@infra/local-music/get-all-music-items',

@@ -14,8 +14,8 @@ import { ChevronDown, Folder } from 'lucide-react';
 import { cn } from '@common/cn';
 import { RequestStatus } from '@common/constant';
 import { SongTable } from '../../../components/business/SongTable';
-import { StatusPlaceholder } from '../../../components/ui/StatusPlaceholder';
 import { useStatusColumn, useRowContextMenu, useSelection } from '../hooks';
+import { LocalMusicEmpty } from './LocalMusicEmpty';
 import type { HideableColumn } from '../../../components/business/SongTable';
 import { filteredLocalMusicAtom, folderListAtom, type FolderAggregation } from '../store';
 
@@ -27,7 +27,6 @@ interface FoldersTabProps {
 }
 
 export function FoldersTab({ isEmpty, searchKeyword }: FoldersTabProps) {
-    const { t } = useTranslation();
     const [expandedFolder, setExpandedFolder] = useState<string | null>(null);
 
     // ── 从 store 同步读取 ──
@@ -45,14 +44,7 @@ export function FoldersTab({ isEmpty, searchKeyword }: FoldersTabProps) {
     }, []);
 
     if (isEmpty) {
-        return (
-            <StatusPlaceholder
-                status={RequestStatus.Done}
-                isEmpty={isEmpty}
-                emptyTitle={t('local_music.empty_title')}
-                emptyDescription={t('local_music.empty_desc')}
-            />
-        );
+        return <LocalMusicEmpty />;
     }
 
     return (

@@ -79,6 +79,7 @@ const localPluginDefine: IPlugin.IPluginInstance = {
             const meta = await parseAudioMeta(musicItem.localPath!, {
                 skipCovers: true,
                 skipLyrics: false,
+                deferDuration: true,
             });
             if (meta.rawLrc) {
                 return {
@@ -98,6 +99,7 @@ const localPluginDefine: IPlugin.IPluginInstance = {
             const meta = await parseAudioMeta(musicItem.localPath!, {
                 skipCovers: false,
                 skipLyrics: true,
+                deferDuration: true,
             });
             if (meta.artwork) {
                 return {

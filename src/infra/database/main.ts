@@ -220,6 +220,16 @@ class DatabaseInfra implements IDatabaseProvider {
                     ALTER TABLE local_music ADD COLUMN channels INTEGER;
                 `);
             },
+
+            // ─── v6 → v7: 旧版本算错或没算出时长的歌曲，清空 codec 让下次扫描重算时长和编码参数 ───
+            (db) => {
+                db.exec(`
+                    UPDATE local_music SET codec = NULL
+                    WHERE file_path LIKE '%.mp3' OR file_path LIKE '%.aac'
+                       OR file_path LIKE '%.mp4' OR file_path LIKE '%.m4s' OR file_path LIKE '%.m4a'
+                       OR duration IS NULL;
+                `);
+            },
         ];
 
         if (currentVersion < migrations.length) {
